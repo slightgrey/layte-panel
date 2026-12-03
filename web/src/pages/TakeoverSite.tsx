@@ -152,7 +152,7 @@ function TakeoverDialog({ site, onClose }: { site: Site; onClose: () => void }) 
             <Diff title={`${p.pool_file} → ${p.new_pool_file}`} lines={p.pool_diff} />
 
             {p.ssl && (
-              <Field label="Email for certificate expiry notices" htmlFor="takeover-email">
+              <Field label="Let's Encrypt account email" htmlFor="takeover-email" hint="Registers the certificate with Let's Encrypt. It gets no expiry emails; for those, turn on email alerts in Settings.">
                 <Input id="takeover-email" type="email" required className="max-w-sm" value={email} onChange={(e) => setEmail(e.target.value)} />
               </Field>
             )}

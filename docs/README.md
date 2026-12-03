@@ -5,6 +5,7 @@
 - [Security model](security.md): how the panel is built to be safe, and how to harden your server
 - [Site logins and subdomains](site-accounts.md): panel logins limited to one site, which can add subdomain sites
 - [SFTP per site](sftp.md): an SFTP-only login per site, jailed to its folder
+- [Email alerts](alerts.md): emails when a service stops, a disk fills up, a certificate expires or security updates wait
 - [Troubleshooting](troubleshooting.md)
 - [API](api.md): read-only API with scoped keys (OpenAPI at `/api/v1/openapi.json`)
 - [Development](development.md): building, testing, the dev mode, and how site jobs work

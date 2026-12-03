@@ -10,6 +10,7 @@ import {
   PackageCheck,
   ScrollText,
   Settings,
+  SlidersHorizontal,
   Shield,
   ShieldCheck,
   Users,
@@ -41,6 +42,7 @@ const nav: NavItem[] = [
   { label: "Updates", to: "/updates", icon: PackageCheck },
   { label: "Users", to: "/users", icon: Users },
   { label: "API keys", to: "/keys", icon: KeyRound },
+  { label: "Settings", to: "/settings", icon: SlidersHorizontal },
 ];
 
 export function Layout() {

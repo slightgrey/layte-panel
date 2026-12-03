@@ -28,6 +28,7 @@ Layte Panel is a self-hosted cPanel alternative for WordPress and PHP sites on y
 - **Updates:** preview and install package updates. Only upgrades (nothing is removed), your config files are kept, every site is checked afterwards, and you're told when a reboot is needed.
 - **Server insight:** see what uses the CPU and memory (per service and per site's PHP pool), and what takes up disk space.
 - **Services and reboot:** reload a service (after its config test) or restart one that has no reload, and reboot the server (with a minute to cancel) when updates need it.
+- **Email alerts:** an email when a service stops, a disk fills up, a certificate is about to expire or security updates are waiting, and again when it's fixed. Send through Resend or any SMTP service. See [docs/alerts.md](docs/alerts.md).
 - **Account page:** change your own password, move 2FA to a new phone, see and end your sessions.
 - **Security:** ufw rules with lockout protection, security updates in one click, failed SSH logins.
 - **API:** a read-only REST API with scoped, expiring API keys and an OpenAPI spec.

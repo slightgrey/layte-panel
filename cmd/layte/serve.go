@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/slightgrey/layte-panel/internal/agent"
+	"github.com/slightgrey/layte-panel/internal/alerts"
 	"github.com/slightgrey/layte-panel/internal/api"
 	"github.com/slightgrey/layte-panel/internal/auth"
 	"github.com/slightgrey/layte-panel/internal/jobs"
@@ -60,17 +61,26 @@ func runServe(args []string) error {
 	runner := jobs.New(ctx, st, log, 2)
 	defer runner.Wait() // after shutdown, let jobs record their final state
 
+	agentClient := &agent.Client{SocketPath: cfg.AgentSocket, Auditor: storeAuditor{st}}
+	host, _ := os.Hostname()
+	// Email alerts: a goroutine that checks the server every 5 minutes and
+	// stops when ctx is cancelled (shutdown). It does nothing until alerts
+	// are turned on in Settings.
+	checker := &alerts.Checker{Store: st, Keyring: kr, Agent: agentClient, Log: log, Hostname: host}
+	go checker.Run(ctx, 5*time.Minute)
+
 	srv := &http.Server{
 		Addr: cfg.Listen,
 		Handler: api.New(api.Deps{
-			Config:  cfg,
-			Store:   st,
-			Keyring: kr,
-			Agent:   &agent.Client{SocketPath: cfg.AgentSocket, Auditor: storeAuditor{st}},
-			Jobs:    runner,
-			Log:     log,
-			Version: version,
-			UI:      web.Dist(),
+			Config:   cfg,
+			Store:    st,
+			Keyring:  kr,
+			Agent:    agentClient,
+			Jobs:     runner,
+			Log:      log,
+			Version:  version,
+			UI:       web.Dist(),
+			Hostname: host,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

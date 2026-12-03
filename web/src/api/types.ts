@@ -544,3 +544,28 @@ export interface UpgradePlan {
   reboot_likely: boolean;
   hash: string;
 }
+
+/** GET/PUT /settings/alerts: email alerts. Secrets are write-only. */
+export interface AlertSettings {
+  enabled: boolean;
+  provider: "smtp" | "resend";
+  smtp_host: string;
+  smtp_port: number;
+  smtp_security: "starttls" | "tls" | "none";
+  smtp_username: string;
+  from: string;
+  to: string[];
+  ssl: boolean;
+  services: boolean;
+  disk: boolean;
+  disk_percent: number;
+  updates: boolean;
+  has_smtp_password: boolean;
+  has_resend_api_key: boolean;
+}
+
+/** The form sent to PUT /settings/alerts and POST /settings/alerts/test. A blank secret keeps the saved one. */
+export type AlertSettingsInput = Omit<AlertSettings, "has_smtp_password" | "has_resend_api_key"> & {
+  smtp_password?: string;
+  resend_api_key?: string;
+};

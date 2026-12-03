@@ -69,11 +69,11 @@ The main `sshd_config` and every other login are untouched. Every change is chec
 - **Generated passwords** (databases, WordPress admin):
   - Shown **once**, then wiped from memory.
   - Never stored in SQLite, logs or command lines; they're passed to `mysql` and WP-CLI on stdin.
-- **Encryption at rest:** 2FA secrets are encrypted with AES-256-GCM using `/etc/layte/secret.key`.
+- **Encryption at rest:** 2FA secrets, and the SMTP password or Resend API key for [email alerts](alerts.md), are encrypted with AES-256-GCM using `/etc/layte/secret.key`. The email secrets are never shown again after saving.
 - **API keys:** only their SHA-256 hash is stored, and keys are read-only.
 
 ## Audit log
-Every change made through the agent (who, what, arguments with secrets redacted, result) is written to the audit log in `/var/lib/layte/layte.db`, as are API key creation and revocation. Read-only actions are logged to the journal (`journalctl -u layte-agent`).
+Every change made through the agent (who, what, arguments with secrets redacted, result) is written to the audit log in `/var/lib/layte/layte.db`, as are API key creation and revocation and changes to the email alert settings. Read-only actions are logged to the journal (`journalctl -u layte-agent`).
 
 ## Recommended hardening
 - **Restrict the panel:** use `--allow-ip` (or edit `allow` lines in `layte-panel.conf`) so only your IPs can reach it, or skip the domain and use an SSH tunnel.
