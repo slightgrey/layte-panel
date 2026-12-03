@@ -17,6 +17,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/auth"
 	"github.com/slightgrey/layte-panel/internal/config"
 	"github.com/slightgrey/layte-panel/internal/jobs"
+	"github.com/slightgrey/layte-panel/internal/mail"
 	"github.com/slightgrey/layte-panel/internal/store"
 )
 
@@ -29,6 +30,8 @@ type testEnv struct {
 	now    time.Time
 	jobs   *jobs.Runner
 	kr     *auth.Keyring
+	// mailer replaces the email sender (nil: the real one).
+	mailer func(mail.Config) (mail.Sender, error)
 }
 
 // loggedIn returns a client that has completed password + TOTP.
@@ -83,6 +86,12 @@ func newTestEnvWithAgent(t *testing.T, ag AgentCaller) *testEnv {
 		Log:     log,
 		Version: "test",
 		Now:     func() time.Time { return env.now },
+		MailSender: func(c mail.Config) (mail.Sender, error) {
+			if env.mailer != nil {
+				return env.mailer(c)
+			}
+			return mail.New(c)
+		},
 	})
 	// Like layte serve: live streams end when Shutdown starts.
 	env.srv = httptest.NewUnstartedServer(h)

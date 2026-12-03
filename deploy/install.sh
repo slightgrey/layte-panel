@@ -344,7 +344,7 @@ if [ -n "$PANEL_DOMAIN" ]; then
   install -d -m 0755 /var/www/layte-acme
   say "Configuring nginx for $PANEL_DOMAIN"
   panel_vhost http
-  [ -n "$EMAIL" ] || EMAIL="$(ask "Email for Let's Encrypt expiry notices?" "")"
+  [ -n "$EMAIL" ] || EMAIL="$(ask "Email for your Let's Encrypt account?" "")"
   if [ -n "$EMAIL" ] && command -v certbot >/dev/null; then
     say "Requesting a Let's Encrypt certificate for $PANEL_DOMAIN"
     if certbot certonly --webroot --webroot-path /var/www/layte-acme --cert-name layte-panel \

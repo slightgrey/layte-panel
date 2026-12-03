@@ -198,7 +198,7 @@ export function NewSitePage() {
             />
             {withSSL && (
               <div className="border-l-2 pl-4">
-                <Field label="Email for expiry notices" htmlFor="ssl_email" hint="Let's Encrypt writes here if a certificate is about to expire.">
+                <Field label="Let's Encrypt account email" htmlFor="ssl_email" hint="Registers the certificate with Let's Encrypt. It gets no expiry emails; for those, turn on email alerts in Settings.">
                   <Input id="ssl_email" type="email" required className="max-w-sm" value={sslEmail} onChange={(e) => setSslEmail(e.target.value)} />
                 </Field>
               </div>

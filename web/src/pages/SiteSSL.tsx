@@ -14,6 +14,9 @@ import { FormError } from "./AuthShell";
 import { JobButtonLabel, useJobFeedback } from "@/components/JobFeedback";
 
 /** HTTPS card on the site page: status, and issue/remove for managed sites. */
+/** What the Let's Encrypt email is (and isn't) for. */
+const leEmailHint = "Registers the certificate with Let's Encrypt. It gets no expiry emails; for those, turn on email alerts in Settings.";
+
 export function SiteSSLCard({ site }: { site: Site }) {
   const certs = useCertificates();
   const cert = certs.data?.certificates.find((c) => c.site_id === site.id);
@@ -73,7 +76,7 @@ export function SiteSSLCard({ site }: { site: Site }) {
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-64 flex-1">
-                <Field label="Email for expiry notices" htmlFor="le-email">
+                <Field label="Let's Encrypt account email" htmlFor="le-email" hint={leEmailHint}>
                   <Input id="le-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
               </div>
@@ -102,7 +105,7 @@ export function SiteSSLCard({ site }: { site: Site }) {
             </p>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-64 flex-1">
-                <Field label="Email for expiry notices" htmlFor="le-email-switch">
+                <Field label="Let's Encrypt account email" htmlFor="le-email-switch" hint={leEmailHint}>
                   <Input id="le-email-switch" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
               </div>

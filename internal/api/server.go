@@ -13,6 +13,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/auth"
 	"github.com/slightgrey/layte-panel/internal/config"
 	"github.com/slightgrey/layte-panel/internal/jobs"
+	"github.com/slightgrey/layte-panel/internal/mail"
 	"github.com/slightgrey/layte-panel/internal/sites"
 	"github.com/slightgrey/layte-panel/internal/store"
 )
@@ -34,12 +35,17 @@ type Deps struct {
 	Version string
 	UI      fs.FS            // built web app (web/dist); nil shows a "not built" page
 	Now     func() time.Time // optional; defaults to time.Now (tests override it)
+	// Hostname names the server in test emails ("" = the request's host).
+	Hostname string
+	// MailSender builds the email sender; nil = mail.New (tests pass a fake).
+	MailSender func(mail.Config) (mail.Sender, error)
 }
 
 type server struct {
 	Deps
 	authLimiter *auth.RateLimiter
 	keyLimiter  *auth.RateLimiter
+	mailLimiter *auth.RateLimiter
 	sites       *sites.Service
 }
 
@@ -52,6 +58,7 @@ func New(d Deps) http.Handler {
 		Deps:        d,
 		authLimiter: auth.NewRateLimiter(5, 10),    // per IP: 5/min, burst 10
 		keyLimiter:  auth.NewRateLimiter(120, 240), // per API key
+		mailLimiter: auth.NewRateLimiter(3, 3),     // test emails per admin
 		sites:       &sites.Service{Store: d.Store, Agent: d.Agent, Jobs: d.Jobs, Logger: d.Log},
 	}
 	mux := http.NewServeMux()
@@ -192,6 +199,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("PUT /api/v1/users/{id}/password", authed(s.handleSetUserPassword))
 	mux.Handle("POST /api/v1/users/{id}/reset-2fa", authed(s.handleResetUser2FA))
 	mux.Handle("DELETE /api/v1/users/{id}", authed(s.handleDeleteUser))
+	mux.Handle("GET /api/v1/settings/alerts", authed(s.handleAlertSettings))
+	mux.Handle("PUT /api/v1/settings/alerts", authed(s.handleSaveAlertSettings))
+	mux.Handle("POST /api/v1/settings/alerts/test", authed(s.handleTestAlertEmail))
 	mux.Handle("GET /api/v1/keys", authed(s.handleListKeys))
 	mux.Handle("POST /api/v1/keys", authed(s.handleCreateKey))
 	mux.Handle("DELETE /api/v1/keys/{id}", authed(s.handleRevokeKey))

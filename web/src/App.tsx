@@ -30,6 +30,7 @@ import { TwoFactorSetupPage } from "./pages/TwoFactorSetup";
 import { SetupLinkPage } from "./pages/SetupLink";
 import { UsersPage } from "./pages/Users";
 import { AccountPage } from "./pages/Account";
+import { SettingsPage } from "./pages/Settings";
 
 export function App() {
   return (
@@ -60,6 +61,7 @@ export function App() {
             <Route path="system/disk" element={<SystemDiskPage />} />
             <Route path="system/services" element={<SystemServicesPage />} />
             <Route path="updates" element={<UpdatesPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="sites/:id/ssl" element={<SiteSSLPage />} />
           <Route path="sites/:id/database" element={<SiteDatabasePage />} />
