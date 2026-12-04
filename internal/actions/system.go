@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,9 @@ type SystemInfo struct {
 	Load          [3]float64 `json:"load"`
 	Memory        Memory     `json:"memory"`
 	Disks         []Disk     `json:"disks"`
+	// IPs are the server's public addresses (IPv4 first), or its private
+	// IPv4s when it has no public one (behind NAT).
+	IPs []string `json:"ips"`
 }
 
 // Memory values are bytes.
@@ -94,8 +98,62 @@ func (d Deps) systemInfo(ctx context.Context, _ agent.Actor, _ agent.NoParams) (
 		seen[key] = true
 		info.Disks = append(info.Disks, Disk{Path: p, Total: u.Total, Free: u.Free, Used: u.Total - u.Free})
 	}
+
+	info.IPs = []string{}
+	if d.InterfaceAddrs != nil {
+		// Best effort: a failure here shouldn't break the dashboard.
+		if addrs, err := d.InterfaceAddrs(); err == nil {
+			info.IPs = pickIPs(addrs)
+		}
+	}
 	return info, nil
 }
+
+// pickIPs returns the public IPv4s, then public IPv6s, of addrs. Without
+// any public address it falls back to the private IPv4s. Loopback,
+// link-local and similar addresses are never shown.
+func pickIPs(addrs []net.Addr) []string {
+	var pub4, pub6, priv4 []string
+	seen := map[string]bool{}
+	for _, a := range addrs {
+		n, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip := n.IP
+		if !ip.IsGlobalUnicast() { // drops loopback, link-local, multicast, unspecified
+			continue
+		}
+		s := ip.String()
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		v4 := ip.To4() != nil
+		switch {
+		case ip.IsPrivate() || cgnat.Contains(ip):
+			if v4 {
+				priv4 = append(priv4, s)
+			}
+		case v4:
+			pub4 = append(pub4, s)
+		default:
+			pub6 = append(pub6, s)
+		}
+	}
+	out := append(pub4, pub6...)
+	if len(out) == 0 {
+		out = priv4
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out
+}
+
+// cgnat is the carrier-grade NAT range (100.64.0.0/10), not reachable from
+// the internet; net.IP.IsPrivate doesn't cover it.
+var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
 
 // parseKeyValues parses KEY=value / KEY="value" lines (os-release, systemctl show).
 func parseKeyValues(s string) map[string]string {

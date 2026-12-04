@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
@@ -56,8 +57,9 @@ func DevDeps(dir string) (Deps, error) {
 		FileOps: localFileOps{base: absDir},
 		Now:     time.Now,
 		// Dev sites aren't served, so they always "answer" 200.
-		SiteCheck: func(context.Context, string, bool) (int, error) { return 200, nil },
-		SelfBin:   "/usr/local/bin/layte",
+		SiteCheck:      func(context.Context, string, bool) (int, error) { return 200, nil },
+		SelfBin:        "/usr/local/bin/layte",
+		InterfaceAddrs: devInterfaceAddrs,
 	}, nil
 }
 
@@ -390,4 +392,19 @@ func fakeGroups(root system.FS, c system.Cmd) (system.Result, error) {
 		return system.Result{Stdout: []byte(strings.Join(groups, " ") + "\n")}, nil
 	}
 	return system.Result{}, nil // other gpasswd uses (e.g. nginx into a site group)
+}
+
+// devInterfaceAddrs fakes a droplet's addresses (documentation ranges):
+// public IPv4 + IPv6, the private anchor IP and loopback.
+func devInterfaceAddrs() ([]net.Addr, error) {
+	var out []net.Addr
+	for _, c := range []string{"127.0.0.1/8", "203.0.113.10/20", "10.17.0.5/16", "2001:db8::1/64", "::1/128"} {
+		ip, n, err := net.ParseCIDR(c)
+		if err != nil {
+			return nil, err
+		}
+		n.IP = ip
+		out = append(out, n)
+	}
+	return out, nil
 }

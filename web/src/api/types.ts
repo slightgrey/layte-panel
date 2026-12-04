@@ -108,6 +108,8 @@ export interface SystemInfo {
   load: [number, number, number];
   memory: { total: number; available: number; used: number; swap_total: number; swap_used: number };
   disks: Disk[];
+  /** Public IPs (IPv4 first), or private IPv4s when the server has no public one. */
+  ips: string[];
 }
 
 export interface Service {

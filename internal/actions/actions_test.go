@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +32,45 @@ func TestSystemInfo(t *testing.T) {
 	// "/" and "/var" are the same filesystem in the fixture, so only 2 disks.
 	if len(info.Disks) != 2 || info.Disks[0].Path != "/" || info.Disks[1].Path != "/home" {
 		t.Errorf("disks: %+v", info.Disks)
+	}
+	if want := []string{"203.0.113.10", "2001:db8::1"}; !slices.Equal(info.IPs, want) {
+		t.Errorf("ips = %v, want %v", info.IPs, want)
+	}
+}
+
+func TestPickIPs(t *testing.T) {
+	addrs := func(cidrs ...string) []net.Addr {
+		var out []net.Addr
+		for _, c := range cidrs {
+			ip, n, err := net.ParseCIDR(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			n.IP = ip
+			out = append(out, n)
+		}
+		return out
+	}
+	tests := []struct {
+		name  string
+		addrs []net.Addr
+		want  []string
+	}{
+		{"droplet", addrs("127.0.0.1/8", "2001:db8::1/64", "203.0.113.10/20", "10.17.0.5/16", "10.116.0.2/20", "fe80::1/64", "::1/128"),
+			[]string{"203.0.113.10", "2001:db8::1"}},
+		{"behind NAT", addrs("127.0.0.1/8", "172.31.5.9/20", "192.168.1.4/24", "fd00::5/64"), []string{"172.31.5.9", "192.168.1.4"}},
+		{"cgnat is not public", addrs("100.64.3.2/10", "198.51.100.7/24"), []string{"198.51.100.7"}},
+		{"loopback only", addrs("127.0.0.1/8", "::1/128", "fe80::1/64"), []string{}},
+		{"duplicates", addrs("203.0.113.10/20", "203.0.113.10/32"), []string{"203.0.113.10"}},
+		{"none", nil, []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := pickIPs(tt.addrs)
+			if got == nil || !slices.Equal(got, tt.want) {
+				t.Errorf("pickIPs = %#v, want %#v", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { useDashboard } from "@/api/dashboard";
 import type { Section, Service, SystemInfo, Updates, Version } from "@/api/types";
+import { CopyButton } from "@/components/CopyButton";
 import { Spinner } from "@/components/Spinner";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,6 +107,16 @@ function SystemCards({ section }: { section: Section<SystemInfo> }) {
       <Stat icon={<Server />} label="System">
         <p className="text-2xl font-semibold tabular-nums">{formatUptime(s.uptime_seconds)}</p>
         <p className="text-xs text-muted-foreground">uptime · kernel {s.kernel}</p>
+        {s.ips?.length > 0 && (
+          <ul className="flex flex-col" aria-label="IP addresses">
+            {s.ips.map((ip) => (
+              <li key={ip} className="flex items-center justify-between gap-1">
+                <span className="min-w-0 break-all font-mono text-xs">{ip}</span>
+                <CopyButton text={ip} compact />
+              </li>
+            ))}
+          </ul>
+        )}
         <RebootControl />
       </Stat>
       <Stat icon={<Cpu />} label="Load" to="/system/load">
