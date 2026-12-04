@@ -4,6 +4,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -29,6 +30,8 @@ type Deps struct {
 	WaitSocket func(ctx context.Context, path string) error
 	// SelfBin is this binary (cron lines of a site login call `layte cron-exec`).
 	SelfBin string
+	// InterfaceAddrs lists the machine's IP addresses (nil = none: tests).
+	InterfaceAddrs func() ([]net.Addr, error)
 }
 
 // HostDeps returns dependencies that operate on the real machine.
@@ -42,14 +45,15 @@ func HostDeps() (Deps, error) {
 		return Deps{}, fmt.Errorf("find own binary for the file helper: %w", err)
 	}
 	return Deps{
-		Runner:     system.ExecRunner{},
-		FS:         root,
-		Users:      system.HostUsers{},
-		WPCLI:      downloadWPCLI{fs: root, client: &http.Client{Timeout: 2 * time.Minute}},
-		FileOps:    helperFileOps{bin: self, runner: system.ExecRunner{}},
-		Now:        time.Now,
-		WaitSocket: waitUnixSocket,
-		SelfBin:    self,
+		Runner:         system.ExecRunner{},
+		FS:             root,
+		Users:          system.HostUsers{},
+		WPCLI:          downloadWPCLI{fs: root, client: &http.Client{Timeout: 2 * time.Minute}},
+		FileOps:        helperFileOps{bin: self, runner: system.ExecRunner{}},
+		Now:            time.Now,
+		WaitSocket:     waitUnixSocket,
+		SelfBin:        self,
+		InterfaceAddrs: net.InterfaceAddrs,
 	}, nil
 }
 

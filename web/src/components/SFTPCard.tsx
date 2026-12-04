@@ -1,30 +1,13 @@
-import { Copy, KeyRound, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
+import { KeyRound, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { type SFTPState, useNewSFTPPassword, useSetSFTP, useSFTP } from "@/api/sftp";
 import type { Site } from "@/api/types";
+import { CopyButton } from "@/components/CopyButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { FormError } from "@/pages/AuthShell";
-
-function CopyButton({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setDone(true);
-      setTimeout(() => setDone(false), 1500);
-    } catch {
-      // no clipboard (e.g. plain HTTP): the text is shown, select it by hand
-    }
-  };
-  return (
-    <Button size="sm" variant="ghost" onClick={copy}>
-      <Copy /> {done ? "Copied" : "Copy"}
-    </Button>
-  );
-}
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
