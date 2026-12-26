@@ -4,7 +4,7 @@
 
 Layte Panel is a self-hosted cPanel alternative for WordPress, PHP, Laravel, static and Node.js sites on your own Ubuntu or Debian server. It ships as one Go binary (about 20 MB) with the web UI built in, and uses about 30 MB of RAM, so it runs even on low-resource servers: 1 GB of RAM is the minimum.
 
-📖 Read the story behind it: [I Built Layte Panel, a Lightweight Control Panel for Your VPS](https://blog.vincelayte.me/layte-panel-lightweight-vps-control-panel/), covering what it does, how it's built, and three bugs that only showed up on real servers.
+📖 Read the story behind it: [A Lightweight Control Panel for Your VPS](https://blog.vincelayte.me/layte-panel-lightweight-vps-control-panel/), covering what it does, how it's built, and three bugs that only showed up on real servers.
 
 ![Layte Panel dashboard](docs/screenshots/dashboard.png)
 
