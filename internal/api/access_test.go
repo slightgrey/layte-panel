@@ -139,6 +139,8 @@ var siteAccountRoutes = map[string]string{
 	"PUT /api/v1/sites/{id}/files/content":        "siteAuthed",
 	"GET /api/v1/sites/{id}/files/download":       "siteAuthed",
 	"POST /api/v1/sites/{id}/files/upload":        "siteAuthed",
+	"POST /api/v1/sites/{id}/files/zip":           "siteAuthed",
+	"GET /api/v1/sites/{id}/files/zip/{ticket}":   "siteAuthed",
 	"POST /api/v1/sites/{id}/files/{op}":          "siteAuthed",
 	"PATCH /api/v1/cron/{id}":                     "account",
 	"DELETE /api/v1/cron/{id}":                    "account",

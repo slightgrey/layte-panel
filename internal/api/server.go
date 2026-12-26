@@ -47,6 +47,7 @@ type server struct {
 	keyLimiter  *auth.RateLimiter
 	mailLimiter *auth.RateLimiter
 	sites       *sites.Service
+	zips        zipTickets
 }
 
 // New builds the full HTTP handler: routes wrapped in middleware.
@@ -60,6 +61,7 @@ func New(d Deps) http.Handler {
 		keyLimiter:  auth.NewRateLimiter(120, 240), // per API key
 		mailLimiter: auth.NewRateLimiter(3, 3),     // test emails per admin
 		sites:       &sites.Service{Store: d.Store, Agent: d.Agent, Jobs: d.Jobs, Logger: d.Log},
+		zips:        zipTickets{m: map[string]zipTicket{}, slots: make(chan struct{}, maxZips)},
 	}
 	mux := http.NewServeMux()
 
@@ -159,6 +161,8 @@ func New(d Deps) http.Handler {
 	mux.Handle("PUT /api/v1/sites/{id}/files/content", siteAuthed(s.handleSaveFile))
 	mux.Handle("GET /api/v1/sites/{id}/files/download", siteAuthed(s.handleDownload))
 	mux.Handle("POST /api/v1/sites/{id}/files/upload", siteAuthed(s.handleUpload))
+	mux.Handle("POST /api/v1/sites/{id}/files/zip", siteAuthed(s.handlePrepareZip))
+	mux.Handle("GET /api/v1/sites/{id}/files/zip/{ticket}", siteAuthed(s.handleZip))
 	mux.Handle("POST /api/v1/sites/{id}/files/{op}", siteAuthed(s.handleFileOp))
 
 	// Security, cron, databases (session only).

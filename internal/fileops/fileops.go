@@ -28,7 +28,7 @@ const (
 
 // Request is one operation. Root is the jail; Path/To are relative to it.
 type Request struct {
-	Op       string   `json:"op"` // list | read | write | mkdir | delete | rename | stat | unpack | swap
+	Op       string   `json:"op"` // list | read | write | mkdir | delete | rename | stat | pack | unpack | swap
 	Root     string   `json:"root"`
 	Path     string   `json:"path"`
 	To       string   `json:"to,omitempty"`      // rename: new name; unpack: folder; swap: where the replaced files go
@@ -38,6 +38,8 @@ type Request struct {
 	Final    bool     `json:"final,omitempty"`   // write: last chunk, move into place
 	Private  bool     `json:"private,omitempty"` // write: a new file only its owner can read (0600)
 	Keep     []string `json:"keep,omitempty"`    // swap: names it leaves alone
+	Names    []string `json:"names,omitempty"`   // pack: items in the folder Path; none = all
+	From     *Cursor  `json:"from,omitempty"`    // pack: Next of the batch before
 	ReadOnly bool     `json:"read_only,omitempty"`
 }
 
@@ -52,13 +54,16 @@ type Entry struct {
 
 // Response is the result of a Request.
 type Response struct {
-	Entries []Entry `json:"entries,omitempty"`
-	Data    []byte  `json:"data,omitempty"`
-	Size    int64   `json:"size"`
-	Text    bool    `json:"text,omitempty"` // read: data is valid UTF-8 text
-	Entry   *Entry  `json:"entry,omitempty"`
-	Files   int     `json:"files,omitempty"` // unpack: how many files were written
-	Error   string  `json:"error,omitempty"`
+	Entries []Entry  `json:"entries,omitempty"`
+	Data    []byte   `json:"data,omitempty"`
+	Size    int64    `json:"size"`
+	Text    bool     `json:"text,omitempty"` // read: data is valid UTF-8 text
+	Entry   *Entry   `json:"entry,omitempty"`
+	Files   int      `json:"files,omitempty"`   // unpack: how many files were written
+	Parts   []Part   `json:"parts,omitempty"`   // pack
+	Skipped []string `json:"skipped,omitempty"` // pack: what couldn't be read, and why
+	Next    *Cursor  `json:"next,omitempty"`    // pack: where the next batch starts; nil = that was all
+	Error   string   `json:"error,omitempty"`
 }
 
 var writeOps = map[string]bool{"write": true, "mkdir": true, "delete": true, "rename": true, "unpack": true, "swap": true}
@@ -130,6 +135,8 @@ func do(req Request) (Response, error) {
 			return Response{}, err
 		}
 		return Response{}, root.RemoveAll(p)
+	case "pack":
+		return pack(root, p, req.Names, req.From, packBytes, packParts)
 	case "unpack":
 		to, err := CleanPath(req.To)
 		if err != nil {

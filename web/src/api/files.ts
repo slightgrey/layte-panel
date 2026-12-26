@@ -48,6 +48,23 @@ export function useFileActions(siteId: number, area?: FileArea) {
     unpack: useMutation({ mutationFn: (v: { path: string; to: string }) => api<JobStarted>("POST", `/sites/${siteId}/unpack${areaQ}`, v) }),
     rename: op("rename"),
     remove: op("delete"),
+    /** Prepares a .zip of names in the folder dir (none: all of it) and starts its download. */
+    zip: useMutation({
+      mutationFn: (v: { dir: string; names: string[] }) => api<{ url: string }>("POST", `${base(siteId)}/zip${areaQ}`, { path: v.dir, names: v.names }),
+      onSuccess: ({ url }) => {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = ""; // the server names it; an error never replaces this page
+        a.click();
+      },
+    }),
+    /** Deletes one after the other; what is gone stays gone if one fails. */
+    removeMany: useMutation({
+      mutationFn: async (paths: string[]) => {
+        for (const path of paths) await api<void>("POST", `${base(siteId)}/delete${areaQ}`, { path });
+      },
+      onSettled: refresh,
+    }),
     save: useMutation({
       mutationFn: (v: { path: string; content: string }) => api<{ size: number }>("PUT", base(siteId) + "/content" + q(v.path, area), { content: v.content }),
       onSuccess: refresh,

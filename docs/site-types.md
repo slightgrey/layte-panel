@@ -169,6 +169,11 @@ A Shopify store always runs at Shopify; it can't be hosted here. What can run he
 - **A Shopify app**, made with Shopify's app template. It needs `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_APP_URL` (`https://` and your domain), and `SCOPES` unless Shopify manages the installation. `shopify app env show` prints the values. The template's `setup` script is set as the setup script. The template keeps its sessions in an SQLite file inside the project: point Prisma to a MySQL database or to a file outside `releases/`, or every deploy signs your merchants out.
 - **A Hydrogen storefront.** It needs `PUBLIC_STORE_DOMAIN`, `PUBLIC_STOREFRONT_API_TOKEN`, `PRIVATE_STOREFRONT_API_TOKEN` and `SESSION_SECRET`; some frameworks want a prefix, such as `NEXT_PUBLIC_`. A project made for Shopify's Oxygen hosting needs a Node.js server entry before it runs here.
 
+## Download many files at once
+On the **Files & SFTP** tab, tick files and folders (or the box at the top for all of them) and press **Download .zip**. The archive is made while it downloads, so it takes no space on the server. Links are left out; if anything else couldn't be read either, `NOT-INCLUDED.txt` in the archive lists it. **Delete** works on everything ticked, too.
+
+A folder like `node_modules` or `vendor` has thousands of small files and takes the longest. You can usually leave it out and install it again from the lockfile.
+
 ## Unpack a .zip
 Files & SFTP → **Unpack**, next to a `.zip`, puts its content in the folder you're in and replaces files with the same name. It works as the site's user. Archives with links or with paths that lead outside the folder are refused, and so are archives of more than 100,000 files or 2 GB unpacked.
 
