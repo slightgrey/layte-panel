@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, getCsrfToken } from "./client";
-import type { FileContent, FileList } from "./types";
+import type { FileContent, FileList, JobStarted } from "./types";
 
 /**
  * Area "data" is a site's non-public folder (tmp/, logs/): the site folder
@@ -44,6 +44,8 @@ export function useFileActions(siteId: number, area?: FileArea) {
     useMutation({ mutationFn: (v: { path: string; to?: string }) => api<void>("POST", `${base(siteId)}/${name}${areaQ}`, v), onSuccess: refresh });
   return {
     mkdir: op("mkdir"),
+    /** Starts a job that unpacks a .zip into a folder. */
+    unpack: useMutation({ mutationFn: (v: { path: string; to: string }) => api<JobStarted>("POST", `/sites/${siteId}/unpack${areaQ}`, v) }),
     rename: op("rename"),
     remove: op("delete"),
     save: useMutation({

@@ -1,0 +1,36 @@
+# Managed by Layte Panel — do not edit by hand (site: {{.Domain}})
+{{- template "nginx-top" .}}
+
+    # The app answers every request; this folder only serves the certificate checks.
+    root {{.Public}};
+
+{{template "nginx-logs" .}}
+
+    client_max_body_size {{.PHP.NginxBodySize}};
+
+    location ^~ /.well-known/acme-challenge/ {
+        try_files $uri =404;
+    }
+{{template "nginx-dotfiles" .}}
+
+{{- template "nginx-redirects" .}}
+
+    # WebSockets need these two headers; other requests must not have them.
+    set $layte_connection "";
+    if ($http_upgrade) {
+        set $layte_connection "upgrade";
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:{{.Port}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $layte_connection;
+        proxy_read_timeout 120s;
+    }
+}

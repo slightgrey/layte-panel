@@ -12,6 +12,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function renderForm(versions = ["8.2", "8.3"]) {
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     if (init?.method === "POST") return json({ job_id: "j", site_id: 1 }, 202);
+    if (String(url).includes("/node/versions")) return json({ versions: ["24", "22"].map((major) => ({ major, version: `${major}.1.0`, eol: "2028-04-30" })) });
     return json(String(url).includes("/php/versions") ? { versions } : {});
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,6 +61,31 @@ describe("NewSitePage", () => {
     await userEvent.type(screen.getByLabelText("Domain"), "example.com");
     await userEvent.click(screen.getByRole("button", { name: "Create site" }));
     expect(sent()).toMatchObject({ kind: "laravel", php_version: "8.3", create_db: true });
+  });
+
+  it("creates a static site without PHP or a database", async () => {
+    const sent = renderForm([]); // works on a server without PHP
+    await userEvent.click(screen.getByRole("radio", { name: /^Static/ }));
+    expect(screen.queryByLabelText("PHP version")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /MySQL database/ })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Domain"), "example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Create site" }));
+    expect(sent()).toMatchObject({ kind: "static", create_db: false });
+    expect(sent()).not.toHaveProperty("php_version");
+    expect(sent()).not.toHaveProperty("app");
+  });
+
+  it("creates a Node.js site, with a database only if asked", async () => {
+    const sent = renderForm();
+    await userEvent.click(screen.getByRole("radio", { name: /^Node/ }));
+    await screen.findByRole("option", { name: "Node.js 22" });
+    expect(screen.getByLabelText("Node.js version")).toHaveValue("24");
+    await userEvent.selectOptions(screen.getByLabelText("Node.js version"), "22");
+    expect(screen.getByRole("checkbox", { name: /MySQL database/ })).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText("Domain"), "example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Create site" }));
+    expect(sent()).toMatchObject({ kind: "node", app: { node: "22" }, create_db: false });
+    expect(sent()).not.toHaveProperty("php_version");
   });
 
   it("says so when no PHP version runs Laravel", async () => {

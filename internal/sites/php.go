@@ -23,6 +23,9 @@ import (
 // If step 1 or 2 fails, the finished steps are undone and the site keeps
 // running on the old version.
 func (s *Service) SwitchPHP(ctx context.Context, actor agent.Actor, site store.Site, version string) (string, error) {
+	if err := requirePHP(site); err != nil {
+		return "", err
+	}
 	if err := s.requireManagedActive(site); err != nil {
 		return "", err
 	}

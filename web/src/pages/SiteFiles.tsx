@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, CornerLeftUp, Download, File, FileCode, Folder, FolderPlus, Home, Lock, Pencil, Save, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileArchive, CornerLeftUp, Download, File, FileCode, Folder, FolderPlus, Home, Lock, Pencil, Save, Trash2, Upload } from "lucide-react";
 import { type FormEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { downloadURL, useFileActions, useFileContent, useFiles } from "@/api/files";
@@ -6,7 +6,7 @@ import { useSite } from "@/api/sites";
 import type { FileEntry } from "@/api/types";
 import { languageFor } from "@/components/codeLanguages";
 import { SFTPCard } from "@/components/SFTPCard";
-import { filesLabel, SiteHeader } from "@/components/SiteShell";
+import { filesLabel, SiteHeader, SiteJobCard } from "@/components/SiteShell";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,13 +22,13 @@ import { FormError } from "./AuthShell";
 const CodeEditor = lazy(() => import("@/components/CodeEditor"));
 
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
-const editable = /\.(php|html?|css|js|mjs|json|txt|md|xml|svg|ini|conf|htaccess|env|ya?ml|log|sql|csv|ts|tsx|twig|blade\.php)$/i;
+const editable = /\.(php|html?|css|js|mjs|cjs|jsx|vue|json|txt|md|xml|svg|ini|conf|htaccess|env|ya?ml|log|sql|csv|ts|tsx|twig|blade\.php)$/i;
 
 export function SiteFilesPage() {
   const siteId = Number(useParams().id);
   const site = useSite(siteId);
   const [params, setParams] = useSearchParams();
-  const dir = params.get("path") ?? (site.data?.managed ? "public" : "");
+  const dir = params.get("path") ?? (site.data?.managed ? (site.data.kind === "node" ? "app" : "public") : "");
   const files = useFiles(siteId, dir);
   const actions = useFileActions(siteId);
   const readOnly = files.data?.read_only ?? true;
@@ -41,11 +41,12 @@ export function SiteFilesPage() {
   const crumbs = dir.split("/").filter(Boolean);
   const atRoot = crumbs.length === 0;
   const up = () => go(crumbs.slice(0, -1).join("/"));
-  const anyError = actions.upload.error ?? actions.remove.error ?? actions.mkdir.error;
+  const anyError = actions.upload.error ?? actions.remove.error ?? actions.mkdir.error ?? actions.unpack.error;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       {site.data && <SiteHeader site={site.data} />}
+      {site.data && <SiteJobCard site={site.data} />}
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-semibold tracking-tight">{site.data ? filesLabel(site.data) : "Files"}</h2>
         {readOnly && files.data && <Lock className="size-4 text-muted-foreground" aria-label="read-only" />}
@@ -159,6 +160,19 @@ export function SiteFilesPage() {
                           )}
                           {!readOnly && (
                             <>
+                              {e.type === "file" && /\.zip$/i.test(e.name) && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={actions.unpack.isPending}
+                                  onClick={() => {
+                                    if (confirm(`Unpack ${e.name} into this folder? Files with the same name are replaced.`))
+                                      actions.unpack.mutate({ path: p, to: dir }, { onSuccess: (r) => setParams({ path: dir, job: r.job_id }) });
+                                  }}
+                                >
+                                  <FileArchive /> Unpack
+                                </Button>
+                              )}
                               <Button variant="ghost" size="sm" onClick={() => setRenaming(e)}>
                                 Rename
                               </Button>

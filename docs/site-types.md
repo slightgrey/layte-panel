@@ -7,6 +7,8 @@
 | WordPress | a new WordPress site | WordPress installed, a database, PHP |
 | PHP | your own PHP code, or a project you already have | an empty site, PHP, a database if you want one |
 | Laravel | a new Laravel project | Laravel installed with Composer, a database, PHP, the scheduler |
+| Static | a built React, Vue or Angular app, or plain HTML | a site that serves your files; nothing runs on the server |
+| Node.js | Express, Next.js, Nuxt, NestJS and other apps that run on Node | its own Node.js, a service that keeps the app running, a small example app |
 
 ## Laravel
 Layte creates a new project with Composer, as the site's own user:
@@ -38,6 +40,47 @@ Layte creates a new project with Composer, as the site's own user:
 3. Put the site's database name, user and password in `.env`, and set `APP_URL`.
 4. Import your database on the Database tab.
 5. Add a cron job, every minute, if the project uses the scheduler: `/usr/bin/php8.3 artisan schedule:run --quiet`
+
+## Static
+nginx serves the files in `public/`. There is no PHP and no running program, so the site needs almost no RAM.
+
+1. Build the app on your computer (`npm run build`).
+2. Upload what is **inside** the build folder (`dist`, `build` or `out`) to `public/` on the Files & SFTP tab. A `.zip` is quickest: upload it and press **Unpack**.
+
+**Single-page app** (App tab, on by default): an address that isn't a file opens `index.html`, so your app's own pages work when someone opens or reloads them. Missing scripts, styles and images still answer 404. Turn it off for a plain HTML site: unknown addresses then answer 404, with your `404.html` if there is one, and `/about` opens `about.html`.
+
+Browsers check `index.html` for changes on every visit, and keep scripts, styles and images for 30 days. Build tools put a hash in those file names, so a new build shows at once.
+
+## Node.js
+Your app is in `/home/<user>/<domain>/app/`, outside the web root. It listens on a port on 127.0.0.1, and nginx passes visitors on to it (WebSockets too).
+
+**The app must listen on the port in the `PORT` variable**, for example `app.listen(process.env.PORT, process.env.HOST)`. Layte picks the port. `HOST` is `127.0.0.1`; if your app listens on every address instead, the App tab warns you. Next.js and Nuxt read `PORT` by themselves.
+
+### Put your app there
+1. Upload the project to `app/` without `node_modules` (a `.zip` can be unpacked there). `package.json` must be right inside `app/`. Delete the example's `server.js` if your project doesn't have one.
+2. On the **App** tab, add the variables your app needs. You can paste a whole `.env` file.
+3. Press **Install packages and restart**. Layte installs exactly what `package-lock.json` says, if there is one. Tick **Also run the build script** for projects that need `npm run build`.
+4. If your project doesn't start with the `start` script of `package.json`, change the start command: another script's name, or a file such as `dist/main.js`.
+
+**Building needs RAM.** Next.js and similar tools can need far more than the running app. A build may use what the server can spare at that moment, and one build runs at a time. If it needs more, it is stopped, the message says so, and the running app isn't restarted. Then build on your own computer and upload the result.
+
+### How it runs
+- A service of its own (`layte-app-<domain>.service`) runs the app as the site's Linux user. It starts with the server and restarts after a crash. After 5 crashes in 2 minutes it stays stopped; the App tab shows why.
+- It sees only its own site's folder; the rest of the system is read-only or hidden.
+- RAM limit: 512 MB unless you change it. Above it, the app is stopped and started again. Apps of a site login count towards the login's limits too.
+- When you change the settings and the app doesn't start with them, the previous settings come back.
+- What the app prints is in `logs/app.log`, and what installing and building print in `logs/deploy.log`. Both are on the Logs tab.
+
+### Node.js versions
+You choose 22, 24 or 26 per site. Layte downloads it from nodejs.org the first time it's needed, checks its SHA-256, and keeps it in `/usr/local/lib/layte/node/`. It never uses or changes a Node.js you installed yourself. New versions of Layte Panel bring new Node.js releases; the App tab then offers **Update**.
+
+A cron job that runs a script of the app needs the full path to Node, which you find with the version shown on the App tab: `/usr/local/lib/layte/node/<version>/bin/node app/job.js`. After an update of Node.js, change it to the new version. Cron jobs don't get the app's variables.
+
+### Variables
+Variables are kept in a file only root can read. The panel shows their names, never their values, and the audit log doesn't contain the values either. The app and its build get them.
+
+## Unpack a .zip
+Files & SFTP → **Unpack**, next to a `.zip`, puts its content in the folder you're in and replaces files with the same name. It works as the site's user. Archives with links or with paths that lead outside the folder are refused, and so are archives of more than 100,000 files or 2 GB unpacked.
 
 ## Composer
 Layte downloads one fixed version of Composer from getcomposer.org the first time it's needed, checks its SHA-256, and keeps it in `/usr/local/lib/layte/`. It doesn't replace a Composer you installed yourself.

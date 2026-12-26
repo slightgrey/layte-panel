@@ -29,6 +29,7 @@ Browser ── HTTPS ──▶ nginx (TLS, optional IP allowlist) ──▶ layt
 - **Safe config changes:** each change is backed up, written atomically, then checked with `nginx -t` / `php-fpm -t`. On failure the old file is restored and the service keeps running.
 - **Imported sites are read-only:** sites found on the server can be viewed and their files downloaded, but nothing is changed.
 - **Unprivileged site work:** site files are handled by a helper process (`layte fsop`) running **as the site's own Linux user**, jailed to the site folder with `os.Root`. WP-CLI and cron jobs also run as the site user, never as root.
+- **Node.js apps and their builds** run as the site's user in a systemd sandbox: no new privileges, no capabilities, a read-only system, only the site's own folder visible, and a RAM limit. The start command is a script name or a file, checked by the agent and never passed to a shell. Apps listen on 127.0.0.1; like any local program, another site's app or PHP can connect to that port, so an app must not trust a request just because it comes from the server itself.
 
 ## Object cache (Redis)
 Each WordPress site with the object cache on gets **its own Redis**, run by systemd (`layte-redis@<user>.service`) as the site's own user:
@@ -70,6 +71,7 @@ The main `sshd_config` and every other login are untouched. Every change is chec
 - **Generated passwords** (databases, WordPress admin):
   - Shown **once**, then wiped from memory.
   - Never stored in SQLite, logs or command lines; they're passed to `mysql` and WP-CLI on stdin.
+- **Variables of Node.js apps** are in `/etc/layte/node/<domain>.env` (root only). The panel can replace or delete them, never show them. They aren't in SQLite, the logs or the audit log.
 - **Encryption at rest:** 2FA secrets, and the SMTP password or Resend API key for [email alerts](alerts.md), are encrypted with AES-256-GCM using `/etc/layte/secret.key`. The email secrets are never shown again after saving.
 - **API keys:** only their SHA-256 hash is stored, and keys are read-only.
 

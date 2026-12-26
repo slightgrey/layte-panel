@@ -151,7 +151,47 @@ export interface Updates {
   checked_at: string;
 }
 
-export type SiteKind = "php" | "laravel";
+export type SiteKind = "php" | "laravel" | "static" | "node";
+
+/** How a static or Node.js site runs (empty for PHP sites). */
+export interface AppSettings {
+  /** Static: unknown addresses open index.html. */
+  spa?: boolean;
+  /** Node.js line, like "24". */
+  node?: string;
+  /** A package.json script ("start") or a file ("server.js"). */
+  start?: string;
+  memory_mb?: number;
+  /** Where the app listens on 127.0.0.1 (set by the server). */
+  port?: number;
+}
+
+/** GET /sites/{id}/app */
+export interface AppStatus {
+  /** systemd's: active, activating, failed, inactive. */
+  state: string;
+  enabled: boolean;
+  result?: string;
+  exit_status?: number;
+  restarts: number;
+  since?: string;
+  memory_bytes: number;
+  node_version: string;
+  /** What Layte Panel offers for the same line now. */
+  node_latest: string;
+  /** Its answer to GET / (0 = none). */
+  http_status: number;
+  /** It listens on every address, not just 127.0.0.1. */
+  exposed: boolean;
+  /** Names only; values are never sent back. */
+  variables: string[];
+}
+
+export interface NodeVersion {
+  major: string;
+  version: string;
+  eol: string;
+}
 
 export interface Site {
   id: number;
@@ -168,6 +208,7 @@ export interface Site {
   wordpress: boolean;
   /** What runs the site (WordPress sites are php). */
   kind: SiteKind;
+  app: AppSettings;
   ssl: boolean;
   db_name: string;
   db_user: string;
@@ -462,7 +503,10 @@ export interface CreateSiteRequest {
   kind: SiteKind;
   aliases: string[];
   username?: string;
-  php_version: string;
+  /** PHP and Laravel sites only. */
+  php_version?: string;
+  /** Static and Node.js sites only. */
+  app?: AppSettings;
   create_db: boolean;
   wordpress?: { title: string; admin_user: string; admin_email: string };
   /** A subdomain site of this main site (shares its Linux user). */

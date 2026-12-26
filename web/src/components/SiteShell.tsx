@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bug, CheckCircle2, Clock, Database, ExternalLink, FolderOpen, LayoutGrid, LoaderCircle, LogIn, type LucideIcon, ScrollText, ShieldCheck, Signpost, XCircle } from "lucide-react";
+import { AppWindow, ArrowLeft, Bug, CheckCircle2, Clock, Database, ExternalLink, FolderOpen, LayoutGrid, LoaderCircle, LogIn, type LucideIcon, ScrollText, ShieldCheck, Signpost, XCircle } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, NavLink, useParams, useSearchParams } from "react-router";
 import { databasesKey } from "@/api/databases";
-import { layteConfigs, siteKey, sitesKey, useSite } from "@/api/sites";
+import { layteConfigs, siteFolder, siteKey, sitesKey, usesPHP, useSite } from "@/api/sites";
 import { certsKey } from "@/api/ssl";
 import type { Site } from "@/api/types";
 import { JobProgress } from "@/components/JobProgress";
@@ -19,6 +19,7 @@ export const filesLabel = (site: Site) => (site.managed || site.adopted ? "Files
 
 const tabs: { label: string; path: string; icon: LucideIcon; show?: (site: Site) => boolean; labelFor?: (site: Site) => string }[] = [
   { label: "Overview", path: "", icon: LayoutGrid },
+  { label: "App", path: "app", icon: AppWindow, show: (site) => !usesPHP(site) },
   { label: "SSL", path: "ssl", icon: ShieldCheck },
   { label: "Database", path: "database", icon: Database },
   { label: "Cron", path: "cron", icon: Clock },
@@ -91,7 +92,7 @@ export function SiteHeader({ site, actions }: { site: Site; actions?: ReactNode 
           </a>
           {actions && <div className="ml-auto">{actions}</div>}
         </div>
-        {site.root_path && <p className="mt-1 font-mono text-xs text-muted-foreground">{site.root_path}</p>}
+        {site.root_path && <p className="mt-1 font-mono text-xs text-muted-foreground">{siteFolder(site)}</p>}
       </div>
       <SiteNav site={site} />
     </div>
@@ -114,7 +115,15 @@ export function SiteJobCard({ site }: { site: Site }) {
           <StateIcon className={cn("size-4", !done && "animate-spin")} />
           {site.status === "creating" ? "Creating site" : !done ? "In progress" : done.ok ? "Done" : "Failed"}
         </CardTitle>
-        <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
+        <Button variant="ghost" size="sm" onClick={() =>
+            setParams(
+              (p) => {
+                p.delete("job");
+                return p;
+              },
+              { replace: true },
+            )
+          }>
           Dismiss
         </Button>
       </CardHeader>

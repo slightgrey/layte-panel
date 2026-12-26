@@ -16,6 +16,9 @@ import (
 // execution time changes, its nginx vhost too (client_max_body_size,
 // fastcgi_read_timeout). If a step fails, the finished steps are undone.
 func (s *Service) SetPHPSettings(ctx context.Context, actor agent.Actor, site store.Site, in phpini.Settings) (string, error) {
+	if err := requirePHP(site); err != nil {
+		return "", err
+	}
 	if err := s.requireManagedActive(site); err != nil {
 		return "", err
 	}

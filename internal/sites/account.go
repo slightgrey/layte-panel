@@ -21,6 +21,9 @@ var FPMMoveGrace = 3 * time.Second
 
 // poolPath is where the site's pool for a PHP version lives.
 func poolPath(site store.Site, version string) string {
+	if !site.UsesPHP() {
+		return ""
+	}
 	if site.OwnFPM {
 		return templates.AccountPoolPath(site.SystemUser, version, site.Domain)
 	}
@@ -33,9 +36,10 @@ func poolRemoveParams(site store.Site, version string) actions.PoolRemoveParams 
 }
 
 // canOwnFPM: the site's pool and vhost are both Layte's, so its PHP can move
-// to another master (the vhost must follow to the new socket).
+// to another master (the vhost must follow to the new socket). Static and
+// Node.js sites can always move: their cron jobs and app do.
 func canOwnFPM(site store.Site) bool {
-	return site.LayteConfigs() && site.PHPVersion != "" && site.SystemUser != ""
+	return site.LayteConfigs() && (site.PHPVersion != "" || !site.UsesPHP()) && site.SystemUser != ""
 }
 
 // moveFPM moves the site's PHP pool into (own) or out of its login's PHP-FPM
@@ -44,6 +48,9 @@ func canOwnFPM(site store.Site) bool {
 func (s *Service) moveFPM(ctx context.Context, actor agent.Actor, site *store.Site, own bool) error {
 	if site.OwnFPM == own {
 		return nil
+	}
+	if !site.UsesPHP() {
+		return s.moveApp(ctx, actor, site, own)
 	}
 	call := func(action string, params any) error { return s.Agent.Call(ctx, action, actor, params, nil) }
 	from, to := *site, *site
@@ -71,6 +78,42 @@ func (s *Service) moveFPM(ctx context.Context, actor agent.Actor, site *store.Si
 	if err := call("php.pool_remove", poolRemoveParams(from, from.PHPVersion)); err != nil {
 		s.Log().Warn("remove old PHP pool", "site", site.Domain, "err", err)
 	}
+	if err := s.syncCron(ctx, actor, *site); err != nil {
+		s.Log().Warn("move cron jobs", "site", site.Domain, "err", err)
+	}
+	return nil
+}
+
+// moveApp moves a Node.js app (a short restart) and the site's cron jobs
+// into or out of the login's limits.
+func (s *Service) moveApp(ctx context.Context, actor agent.Actor, site *store.Site, own bool) error {
+	to := *site
+	to.OwnFPM = own
+	if site.Kind == templates.KindNode {
+		st, err := s.AppStatus(ctx, actor, *site)
+		if err != nil {
+			return err
+		}
+		if err := s.writeApp(ctx, actor, to, false); err != nil {
+			return fmt.Errorf("move the app of %s: %w", site.Domain, err)
+		}
+		if st.Enabled {
+			// An app that doesn't start is its owner's to fix (it didn't
+			// before either): it mustn't block the login.
+			var res actions.AppResult
+			err := s.longCall(ctx, 2*time.Minute, "app.control", actor, actions.AppControlParams{AppStatusParams: appStatusParams(to), Op: "restart"}, &res)
+			if err != nil {
+				return fmt.Errorf("restart the app of %s: %w", site.Domain, err)
+			}
+			if !res.OK {
+				s.Log().Warn("app doesn't start after moving", "site", site.Domain, "reason", res.Reason)
+			}
+		}
+	}
+	if err := s.Store.SetOwnFPM(context.WithoutCancel(ctx), site.ID, own, ""); err != nil {
+		return err
+	}
+	*site = to
 	if err := s.syncCron(ctx, actor, *site); err != nil {
 		s.Log().Warn("move cron jobs", "site", site.Domain, "err", err)
 	}

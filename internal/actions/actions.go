@@ -21,11 +21,15 @@ type Deps struct {
 	Users    system.Users
 	WPCLI    Tool
 	Composer Tool
+	Node     NodeInstaller
 	FileOps  FileOps
 	Now      func() time.Time
 	// SiteCheck returns a site's HTTP status (nil = real request over
 	// loopback). Used by adoption to verify the site still works.
 	SiteCheck func(ctx context.Context, domain string, https bool) (int, error)
+	// AppCheck returns the HTTP status of a Node.js app's home page (nil = a
+	// real request to its port).
+	AppCheck func(ctx context.Context, domain string, port int) (int, error)
 	// WaitSocket waits until a unix socket accepts connections (nil = don't
 	// wait: dev and tests have no real PHP-FPM).
 	WaitSocket func(ctx context.Context, path string) error
@@ -51,6 +55,7 @@ func HostDeps() (Deps, error) {
 		Users:          system.HostUsers{},
 		WPCLI:          download{wpCLI, root, &http.Client{Timeout: 2 * time.Minute}},
 		Composer:       download{composer, root, &http.Client{Timeout: 2 * time.Minute}},
+		Node:           newNodeDownload(),
 		FileOps:        helperFileOps{bin: self, runner: system.ExecRunner{}},
 		Now:            time.Now,
 		WaitSocket:     waitUnixSocket,
@@ -95,6 +100,8 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("system.disk_breakdown", true, 3*time.Minute, d.diskBreakdown),
 		agent.Def("wp.debug_get", true, 30*time.Second, d.wpDebugGet),
 		agent.Def("laravel.check", true, 15*time.Second, d.laravelCheck),
+		agent.Def("node.info", true, 5*time.Second, d.nodeInfo),
+		agent.Def("app.status", true, 20*time.Second, d.appStatus),
 		agent.Def("object_cache.status", true, 15*time.Second, d.objectCacheStatus),
 
 		// Mutating (audited).
@@ -126,6 +133,11 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("wp.set_url", false, time.Minute, d.wpSetURL),
 		agent.Def("wp.login_token", false, time.Minute, d.wpLoginToken),
 		agent.Def("wp.debug_set", false, 2*time.Minute, d.wpDebugSet),
+		agent.Def("app.write", false, 10*time.Minute, d.appWrite),
+		agent.Def("app.remove", false, 2*time.Minute, d.appRemove),
+		agent.Def("app.control", false, 2*time.Minute, d.appControl),
+		agent.Def("app.env_set", false, 30*time.Second, d.appEnvSet),
+		agent.Def("app.packages", false, AppBuildTimeout, d.appPackages),
 		agent.Def("cache.purge", false, time.Minute, d.cachePurge),
 		agent.Def("cache.plugin", false, 30*time.Second, d.cachePlugin),
 		agent.Def("ssl.issue", false, 3*time.Minute, d.sslIssue),
@@ -142,6 +154,7 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("object_cache.resume", false, 30*time.Second, d.objectCacheResume),
 		agent.Def("cron.write", false, 15*time.Second, d.cronWrite),
 		agent.Def("fs.write", false, 30*time.Second, d.fsWrite).WithAuditSkip(auditFirstChunk),
+		agent.Def("fs.unpack", false, unpackTimeout, d.fsUnpack),
 		agent.Def("ufw.allow", false, 20*time.Second, d.ufwAllow),
 		agent.Def("ufw.delete", false, 20*time.Second, d.ufwDelete),
 		agent.Def("ufw.set_enabled", false, 30*time.Second, d.ufwSetEnabled),

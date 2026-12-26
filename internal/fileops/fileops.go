@@ -28,10 +28,10 @@ const (
 
 // Request is one operation. Root is the jail; Path/To are relative to it.
 type Request struct {
-	Op       string `json:"op"` // list | read | write | mkdir | delete | rename | stat
+	Op       string `json:"op"` // list | read | write | mkdir | delete | rename | stat | unpack
 	Root     string `json:"root"`
 	Path     string `json:"path"`
-	To       string `json:"to,omitempty"`      // rename target
+	To       string `json:"to,omitempty"`      // rename: new name; unpack: folder
 	Offset   int64  `json:"offset,omitempty"`  // read/write position
 	Length   int    `json:"length,omitempty"`  // read size
 	Chunk    []byte `json:"chunk,omitempty"`   // write data (JSON: base64)
@@ -56,10 +56,11 @@ type Response struct {
 	Size    int64   `json:"size"`
 	Text    bool    `json:"text,omitempty"` // read: data is valid UTF-8 text
 	Entry   *Entry  `json:"entry,omitempty"`
+	Files   int     `json:"files,omitempty"` // unpack: how many files were written
 	Error   string  `json:"error,omitempty"`
 }
 
-var writeOps = map[string]bool{"write": true, "mkdir": true, "delete": true, "rename": true}
+var writeOps = map[string]bool{"write": true, "mkdir": true, "delete": true, "rename": true, "unpack": true}
 
 // CleanPath validates a path relative to the jail: no absolute paths, no
 // "..", no NUL. "" and "." mean the jail itself.
@@ -128,6 +129,12 @@ func do(req Request) (Response, error) {
 			return Response{}, err
 		}
 		return Response{}, root.RemoveAll(p)
+	case "unpack":
+		to, err := CleanPath(req.To)
+		if err != nil {
+			return Response{}, err
+		}
+		return unpack(root, p, to, defaultUnpackLimits)
 	case "rename":
 		to, err := CleanPath(req.To)
 		if err != nil {

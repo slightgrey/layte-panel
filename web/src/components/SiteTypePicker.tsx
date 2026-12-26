@@ -1,8 +1,8 @@
-import { Check, Code2, FileCode2, Globe, type LucideIcon } from "lucide-react";
+import { AppWindow, Check, Code2, FileCode2, Globe, Hexagon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type SiteType = "wordpress" | "php" | "laravel";
+export type SiteType = "wordpress" | "php" | "laravel" | "static" | "node";
 
 interface TypeInfo {
   id: SiteType;
@@ -61,6 +61,42 @@ export const siteTypes: TypeInfo[] = [
       "For a project you already have, choose PHP and upload it",
     ],
   },
+  {
+    id: "static",
+    name: "Static",
+    icon: AppWindow,
+    short: "A built React, Vue or Angular app, or plain HTML",
+    creates: [
+      <>
+        A site that serves the files in <code className={mono}>public/</code>
+      </>,
+      "Addresses of a single-page app that work when opened directly",
+    ],
+    needs: [
+      <>
+        The build of your app (<code className={mono}>npm run build</code> on your computer)
+      </>,
+    ],
+    next: ["Upload the build on the Files & SFTP tab; a .zip can be unpacked there", "Nothing runs on the server, so it needs almost no RAM"],
+  },
+  {
+    id: "node",
+    name: "Node.js",
+    icon: Hexagon,
+    short: "Express, Next.js, Nuxt, NestJS…",
+    creates: [
+      "Its own Node.js, apart from any other on the server",
+      "A service that starts with the server and after a crash, with a RAM limit",
+      "A small example app, until you upload yours",
+    ],
+    needs: [
+      <>
+        An app that listens on the port in <code className={mono}>PORT</code>
+      </>,
+      "RAM: from about 60 MB for a small app",
+    ],
+    next: ["Upload the project on the Files & SFTP tab", "Install its packages and set variables on the App tab"],
+  },
 ];
 
 function List({ title, items }: { title: string; items: ReactNode[] }) {
@@ -84,7 +120,7 @@ export function SiteTypePicker({ value, onChange }: { value: SiteType; onChange:
   const info = siteTypes.find((t) => t.id === value)!;
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label="Site type" className="grid gap-3 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Site type" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {siteTypes.map(({ id, name, icon: Icon, short }) => (
           <label
             key={id}

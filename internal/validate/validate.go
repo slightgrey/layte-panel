@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/idna"
 
@@ -175,4 +177,10 @@ func isAllDigits(s string) bool {
 		}
 	}
 	return s != ""
+}
+
+// PrintableLine reports whether s is one line of valid text (tabs allowed,
+// no other control characters).
+func PrintableLine(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return r != '\t' && unicode.IsControl(r) })
 }

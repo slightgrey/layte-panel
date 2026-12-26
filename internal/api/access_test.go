@@ -89,6 +89,14 @@ var siteAccountRoutes = map[string]string{
 	"DELETE /api/v1/account/sessions/{id}": "ownAccount",
 	"POST /api/v1/auth/switch-back":        "account", // only for an admin viewing as someone
 
+	"GET /api/v1/node/versions":            "readAccount",
+	"GET /api/v1/sites/{id}/app":           "siteAuthed",
+	"PUT /api/v1/sites/{id}/app":           "siteAuthed",
+	"PUT /api/v1/sites/{id}/app/variables": "siteAuthed",
+	"POST /api/v1/sites/{id}/app/install":  "siteAuthed",
+	"POST /api/v1/sites/{id}/app/{op}":     "siteAuthed",
+	"POST /api/v1/sites/{id}/unpack":       "siteAuthed",
+
 	"GET /api/v1/sites":                           "readAccount",
 	"GET /api/v1/sites/{id}":                      "readSite",
 	"GET /api/v1/sites/{id}/disk":                 "readSite",

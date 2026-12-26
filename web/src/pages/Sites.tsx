@@ -134,7 +134,7 @@ function SitesTable({ sites }: { sites: Site[] }) {
               </Link>
               {s.aliases.length > 0 && <div className="text-xs text-muted-foreground">+ {s.aliases.join(", ")}</div>}
             </TableCell>
-            <TableCell className="font-mono text-xs">{s.php_version || "–"}</TableCell>
+            <TableCell className="font-mono text-xs">{s.php_version || (s.kind === "node" ? `Node.js ${s.app.node}` : "–")}</TableCell>
             <TableCell className="max-w-64 truncate font-mono text-xs text-muted-foreground" title={s.root_path}>
               {s.root_path || "–"}
             </TableCell>
