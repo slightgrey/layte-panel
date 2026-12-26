@@ -88,6 +88,17 @@ describe("NewSitePage", () => {
     expect(sent()).not.toHaveProperty("php_version");
   });
 
+  it("creates a Shopify site as a Node.js app, with HTTPS on", async () => {
+    const sent = renderForm([]);
+    await userEvent.click(screen.getByRole("radio", { name: /^Shopify/ }));
+    await userEvent.selectOptions(screen.getByLabelText("What is it?"), "hydrogen");
+    expect(screen.getByRole("checkbox", { name: /SSL certificate/ })).toBeChecked();
+    await userEvent.type(screen.getByLabelText("Let's Encrypt account email"), "a@example.com");
+    await userEvent.type(screen.getByLabelText("Domain"), "example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Create site" }));
+    expect(sent()).toMatchObject({ kind: "node", app: { node: "24", preset: "hydrogen" }, ssl: { email: "a@example.com" } });
+  });
+
   it("says so when no PHP version runs Laravel", async () => {
     renderForm(["8.1", "8.2"]);
     await screen.findByRole("option", { name: "PHP 8.2" });

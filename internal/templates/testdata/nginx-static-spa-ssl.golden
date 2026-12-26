@@ -7,6 +7,7 @@ server {
 
     location ^~ /.well-known/acme-challenge/ {
         root /home/examplecom/example.com/public;
+        disable_symlinks if_not_owner from=$document_root;
     }
     location / {
         return 301 https://$host$request_uri;
@@ -25,6 +26,8 @@ server {
     server_name example.com www.example.com;
 
     root /home/examplecom/example.com/public;
+    # A link to a file of another user (another site) is never followed.
+    disable_symlinks if_not_owner from=$document_root;
     index index.html index.htm;
 
     access_log /home/examplecom/example.com/logs/access.log;

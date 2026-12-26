@@ -3,6 +3,8 @@
 
     # The app answers every request; this folder only serves the certificate checks.
     root {{.Public}};
+    # A link to a file of another user (another site) is never followed.
+    disable_symlinks if_not_owner from=$document_root;
 
 {{template "nginx-logs" .}}
 

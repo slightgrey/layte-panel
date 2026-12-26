@@ -147,7 +147,7 @@ export function usesPHP(site: Site) {
 
 /** Where the site's code is: nginx serves it, or Node.js runs it. */
 export function siteFolder(site: Site) {
-  return site.kind === "node" ? site.root_path.replace(/public$/, "app") : site.root_path;
+  return site.kind === "node" ? site.root_path.replace(/public$/, site.app.current?.dir ?? "app") : site.root_path;
 }
 
 /** GET /sites/{id}/takeover: what letting Layte manage the nginx config changes (nothing is changed). */

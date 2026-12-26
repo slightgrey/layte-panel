@@ -19,7 +19,7 @@ const site = {
   managed: true,
   source: "created",
   kind: "node",
-  app: { node: "24", start: "start", memory_mb: 512, port: 21000 },
+  app: { node: "24", start: "start", memory_mb: 512, port: 21000, current: {}, previous: {} },
   status: "active",
 };
 const running: AppStatus = {
@@ -32,6 +32,7 @@ const running: AppStatus = {
   http_status: 200,
   exposed: false,
   variables: ["API_KEY"],
+  build_memory_mb: 900,
 };
 
 // jsdom has none; these tests don't follow the jobs they start.
@@ -90,8 +91,31 @@ it("explains a crash and offers a Node.js update", async () => {
 });
 
 it("switches the single-page app option of a static site", async () => {
-  const sent = renderPage({}, { kind: "static", app: { spa: true } });
+  const sent = renderPage({}, { kind: "static", app: { spa: true, current: {}, previous: {} } });
   await userEvent.click(await screen.findByRole("checkbox", { name: /Single-page app/ }));
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(sent()).toMatchObject({ method: "PUT", body: { spa: false } });
+});
+
+it("deploys only what is saved, and shows the key for a private repository", async () => {
+  const key = "ssh-ed25519 AAAA layte-app.example.com";
+  const app = { ...site.app, repo: "git@github.com:a/b.git", can_roll_back: true, current: { dir: "releases/20261226113000", commit: "abcdef1234567" } };
+  const sent = renderPage({ deploy_key: key, build_memory_mb: 300 }, { app });
+  expect(await screen.findByText(key)).toBeInTheDocument();
+  expect(screen.getByText(/commit abcdef1/)).toBeInTheDocument();
+  expect(screen.getByText(/about 300 MB of RAM/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText("Branch"), "dev");
+  expect(screen.getByRole("button", { name: "Deploy" })).toBeDisabled();
+  await userEvent.clear(screen.getByLabelText("Branch"));
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(sent()).toMatchObject({ method: "POST" });
+  expect(sent().url).toMatch(/\/sites\/7\/app\/deploy$/);
+});
+
+it("asks for the variables of a Shopify app", async () => {
+  const sent = renderPage({}, { app: { ...site.app, preset: "shopify-app" } });
+  const box = await screen.findByLabelText("Add or change");
+  expect(box).toHaveValue("SHOPIFY_API_KEY=\nSHOPIFY_API_SECRET=\nSHOPIFY_APP_URL=https://app.example.com\nSCOPES=");
+  await userEvent.click(screen.getAllByRole("button", { name: "Save and restart" })[1]!);
+  expect(sent().body).toEqual({ set: { SHOPIFY_APP_URL: "https://app.example.com" } });
 });

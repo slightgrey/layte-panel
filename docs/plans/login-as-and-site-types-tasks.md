@@ -78,19 +78,19 @@ Work from top to bottom. Tick a task only when its "done when" is true and `go t
 - [ ] **3.11 Ship.** VM test with Express, Next.js and a React build; docs; then PR, release, live.
 
 ## PR 4: Git deploy and Shopify
-- [ ] **4.1 Repository settings.** Address, branch, subfolder. Git is installed if missing.
+- [x] **4.1 Repository settings.** Address, branch, subfolder. Git is installed if missing.
   - Files: `internal/actions/deploy.go`
   - Done when: `ext::`, `file://` and addresses starting with `-` are refused.
-- [ ] **4.2 Deploy keys.** One per site; only the public key is shown.
+- [x] **4.2 Deploy keys.** One per site; only the public key is shown.
   - Done when: a private GitHub repository clones.
-- [ ] **4.3 Builds.** RAM-limited, one at a time, output in `logs/deploy.log`.
+- [x] **4.3 Builds.** RAM-limited, one at a time, output in `logs/deploy.log`.
   - Done when: a build that runs out of memory fails cleanly and gives advice.
-- [ ] **4.4 Static deploy.** The build output replaces `public/`; the previous one is kept.
+- [x] **4.4 Static deploy.** The build output replaces `public/`; the previous one is kept.
   - Done when: a failed build leaves the site as it was.
-- [ ] **4.5 Node deploy.** Into `releases/<id>/`, with automatic fallback.
+- [x] **4.5 Node deploy.** Into `releases/<id>/`, with automatic fallback.
   - Done when: a broken deploy leaves the old version running.
-- [ ] **4.6 Roll back.** Button for the previous version, static and Node.
+- [x] **4.6 Roll back.** Button for the previous version, static and Node.
   - Done when: it works after a good deploy and after a failed one.
-- [ ] **4.7 Shopify.** Two presets and their guides.
+- [x] **4.7 Shopify.** Two presets and their guides.
   - Done when: the variable names match Shopify's current docs.
 - [ ] **4.8 Ship.** VM test, docs; then PR, release, live.

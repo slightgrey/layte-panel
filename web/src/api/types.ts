@@ -164,6 +164,34 @@ export interface AppSettings {
   memory_mb?: number;
   /** Where the app listens on 127.0.0.1 (set by the server). */
   port?: number;
+  /** What a Node.js site was made for; only its guide depends on it. */
+  preset?: "shopify-app" | "hydrogen";
+}
+
+/** One version of a static or Node.js site; no dir and commit = uploaded files. */
+export interface Deployed {
+  dir?: string;
+  commit?: string;
+  /** Unix seconds. */
+  at?: number;
+}
+
+/** Where Deploy takes a site from. */
+export interface AppSource {
+  repo?: string;
+  branch?: string;
+  subdir?: string;
+  /** Static: the build's folder. */
+  output?: string;
+  /** Node.js: a package.json script run before a new version starts. */
+  setup?: string;
+}
+
+/** A site's app as the server returns it. */
+export interface SiteApp extends AppSettings, AppSource {
+  current: Deployed;
+  previous: Deployed;
+  can_roll_back?: boolean;
 }
 
 /** GET /sites/{id}/app */
@@ -185,6 +213,10 @@ export interface AppStatus {
   exposed: boolean;
   /** Names only; values are never sent back. */
   variables: string[];
+  /** The site's public deploy key, once it's made. */
+  deploy_key?: string;
+  /** RAM a build could use now. */
+  build_memory_mb: number;
 }
 
 export interface NodeVersion {
@@ -208,7 +240,7 @@ export interface Site {
   wordpress: boolean;
   /** What runs the site (WordPress sites are php). */
   kind: SiteKind;
-  app: AppSettings;
+  app: SiteApp;
   ssl: boolean;
   db_name: string;
   db_user: string;

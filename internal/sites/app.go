@@ -31,10 +31,14 @@ type AppFields struct {
 	Node     string `json:"node"`      // Node.js line, "24"
 	Start    string `json:"start"`     // package.json script or file
 	MemoryMB int    `json:"memory_mb"` // the app's RAM limit
+	Preset   string `json:"preset"`    // Node.js, only on create (see presets)
 }
 
 // apply puts the chosen settings over app.
 func (f AppFields) apply(kind string, app store.App) (store.App, error) {
+	if f.Preset != "" {
+		return app, badRequest("the preset is chosen when the site is created")
+	}
 	if kind == templates.KindStatic {
 		if f.Node != "" || f.Start != "" || f.MemoryMB != 0 {
 			return app, badRequest("a static site runs no app")
@@ -75,6 +79,14 @@ func newApp(kind string, f *AppFields) (store.App, error) {
 		// The example app a new site starts with only knows "start".
 		return app, badRequest("set the start command after the site is created, once your code is there")
 	}
+	if f.Preset != "" {
+		setup, ok := presets[f.Preset]
+		if !ok || kind != templates.KindNode {
+			return app, badRequest("unknown preset %q", f.Preset)
+		}
+		app.Preset, app.Setup = f.Preset, setup
+		f.Preset = ""
+	}
 	return f.apply(kind, app)
 }
 
@@ -97,7 +109,7 @@ func appStatusParams(site store.Site) actions.AppStatusParams {
 func (s *Service) writeApp(ctx context.Context, actor agent.Actor, site store.Site, starter bool) error {
 	return s.longCall(ctx, 10*time.Minute, "app.write", actor, actions.AppParams{
 		AppRef: appRef(site), Node: site.App.Node, Start: site.App.Start, Port: site.App.Port,
-		MemoryMB: site.App.MemoryMB, Limited: site.OwnFPM, Starter: starter,
+		MemoryMB: site.App.MemoryMB, Limited: site.OwnFPM, Dir: site.App.Current.Dir, Starter: starter,
 	}, nil)
 }
 
@@ -148,8 +160,8 @@ func requirePHP(site store.Site) error {
 // AppStatus is how the site's app is doing now.
 func (s *Service) AppStatus(ctx context.Context, actor agent.Actor, site store.Site) (actions.AppStatus, error) {
 	var st actions.AppStatus
-	if site.Kind != templates.KindNode {
-		return st, badRequest("%s is not a Node.js site", site.Domain)
+	if site.UsesPHP() {
+		return st, badRequest("%s is not a static or Node.js site", site.Domain)
 	}
 	err := s.Agent.Call(ctx, "app.status", actor, appStatusParams(site), &st)
 	return st, err
@@ -188,11 +200,14 @@ func (s *Service) SetApp(ctx context.Context, actor agent.Actor, site store.Site
 		} else if err := s.replaceApp(ctx, j, actor, site, updated); err != nil {
 			return err
 		}
-		return s.Store.SetSiteApp(context.WithoutCancel(ctx), site.ID, next)
+		return s.Store.UpdateSiteApp(context.WithoutCancel(ctx), site.ID, func(a *store.App) {
+			a.SPA, a.Node, a.Start, a.MemoryMB = next.SPA, next.Node, next.Start, next.MemoryMB
+		})
 	})
 }
 
-// replaceApp swaps the app's service for one with other settings.
+// replaceApp swaps the app's service for one with other settings, or another
+// version of the code.
 func (s *Service) replaceApp(ctx context.Context, j *jobs.Job, actor agent.Actor, old, next store.Site) error {
 	st, err := s.AppStatus(ctx, actor, old)
 	if err != nil {
@@ -212,15 +227,19 @@ func (s *Service) replaceApp(ctx context.Context, j *jobs.Job, actor agent.Actor
 		return err
 	}
 	j.FailStep()
-	j.Step("Go back to the previous settings")
+	what := "settings"
+	if old.App.Current != next.App.Current {
+		what = "version"
+	}
+	j.Step("Go back to the previous " + what)
 	bg := context.WithoutCancel(ctx)
 	if werr := s.writeApp(bg, actor, old, false); werr != nil {
-		return fmt.Errorf("%w (and the previous settings couldn't be put back: %v)", err, werr)
+		return fmt.Errorf("%w (and the previous %s couldn't be put back: %v)", err, what, werr)
 	}
 	if serr := s.startApp(bg, j, actor, old); serr != nil {
-		return fmt.Errorf("%w (the previous settings are back, but the app doesn't start with them either: %v)", err, serr)
+		return fmt.Errorf("%w (the previous %s is back, but the app doesn't start with it either: %v)", err, what, serr)
 	}
-	return fmt.Errorf("%w (the app runs with its previous settings again)", err)
+	return fmt.Errorf("%w (the app runs with its previous %s again)", err, what)
 }
 
 // ControlApp starts a job that starts, stops or restarts the app, or moves
@@ -252,7 +271,7 @@ func (s *Service) ControlApp(ctx context.Context, actor agent.Actor, site store.
 // The values go straight to the agent: they aren't in the job, the audit
 // log or the database.
 func (s *Service) SetAppVars(ctx context.Context, actor agent.Actor, site store.Site, set map[string]string, remove []string) (string, error) {
-	if err := s.requireApp(site, templates.KindNode); err != nil {
+	if err := s.requireApp(site, templates.KindStatic, templates.KindNode); err != nil {
 		return "", err
 	}
 	if len(set)+len(remove) == 0 {
@@ -265,6 +284,10 @@ func (s *Service) SetAppVars(ctx context.Context, actor agent.Actor, site store.
 		j.Step("Save the variables")
 		if err := s.Agent.Call(ctx, "app.env_set", actor, actions.AppEnvParams{AppRef: appRef(site), SecretVars: set, Remove: remove}, nil); err != nil {
 			return err
+		}
+		if site.Kind == templates.KindStatic {
+			j.Log("The next deploy builds with them.")
+			return nil
 		}
 		return s.restartIfOn(ctx, j, actor, site)
 	})
@@ -284,16 +307,22 @@ func (s *Service) restartIfOn(ctx context.Context, j *jobs.Job, actor agent.Acto
 	return s.startApp(ctx, j, actor, site)
 }
 
-// InstallApp starts a job that installs the app's packages, runs its build
-// script if asked, and restarts it.
+// InstallApp starts a job that installs the packages of the uploaded app,
+// runs its build script if asked, and restarts it. A site that runs a
+// version from Git is switched to the uploaded files.
 func (s *Service) InstallApp(ctx context.Context, actor agent.Actor, site store.Site, build bool) (string, error) {
 	if err := s.requireApp(site, templates.KindNode); err != nil {
 		return "", err
 	}
 	return s.startAppJob(ctx, "site.app_install", actor, site, func(ctx context.Context, j *jobs.Job) error {
-		// The runtime may have been updated since: the packages must match it.
-		if err := s.writeApp(ctx, actor, site, false); err != nil {
-			return err
+		uploaded := site
+		uploaded.App.Current = store.Deployed{}
+		fromGit := site.App.Current.Dir != ""
+		if !fromGit {
+			// The runtime may have been updated since: the packages must match it.
+			if err := s.writeApp(ctx, actor, site, false); err != nil {
+				return err
+			}
 		}
 		what := "Install the packages"
 		if build {
@@ -308,11 +337,21 @@ func (s *Service) InstallApp(ctx context.Context, actor agent.Actor, site store.
 		}
 		if !res.OK {
 			if res.OutOfRAM {
-				j.Log("Run the build on your own computer and upload the result (node_modules stays there), or give the server more RAM.")
+				j.Log("%s", outOfRAMAdvice)
 			}
 			return appFailure(j, res)
 		}
-		return s.restartIfOn(ctx, j, actor, site)
+		if !fromGit {
+			return s.restartIfOn(ctx, j, actor, site)
+		}
+		if err := s.replaceApp(ctx, j, actor, site, uploaded); err != nil {
+			return err
+		}
+		if err := s.setVersion(ctx, site, store.Deployed{}, site.App.Current); err != nil {
+			return err
+		}
+		s.cleanVersions(ctx, j, actor, site, site.App.Current)
+		return nil
 	})
 }
 

@@ -3,7 +3,9 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { type AppOp, useAppStatus, useControlApp, useInstallApp, useNodeVersions, useSetApp, useSetAppVariables } from "@/api/app";
 import type { AppStatus, Site } from "@/api/types";
+import { DeployCard } from "@/components/DeployCard";
 import { JobButtonLabel, useJobFeedback } from "@/components/JobFeedback";
+import { presetVariables, ShopifyGuide } from "@/components/ShopifyGuide";
 import { EmptyState, SiteShell } from "@/components/SiteShell";
 import { Spinner } from "@/components/Spinner";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -45,11 +47,13 @@ function StaticSettings({ site }: { site: Site }) {
   const set = useSetApp(site.id);
   const job = useJobFeedback(`app-settings-${site.id}`, "Saving the settings");
   const [spa, setSpa] = useState(Boolean(site.app.spa));
+  const status = useAppStatus(site.id, site.status === "active");
   return (
     <>
+      <DeployCard site={site} status={status.data} />
       <Card>
         <CardHeader>
-          <CardTitle>Your files</CardTitle>
+          <CardTitle>Or upload your files</CardTitle>
           <FilesLink site={site} path="public" />
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm text-muted-foreground">
@@ -89,6 +93,7 @@ function StaticSettings({ site }: { site: Site }) {
           </form>
         </CardContent>
       </Card>
+      {site.app.repo && status.data && <VariablesCard site={site} names={status.data.variables} />}
     </>
   );
 }
@@ -109,8 +114,10 @@ function NodeApp({ site }: { site: Site }) {
   return (
     <>
       <StatusCard site={site} status={status.data} />
+      {site.app.preset && <ShopifyGuide site={site} />}
+      <DeployCard site={site} status={status.data} />
       <CodeCard site={site} />
-      <SettingsCard key={JSON.stringify(site.app)} site={site} />
+      <SettingsCard key={`${site.app.node} ${site.app.start} ${site.app.memory_mb}`} site={site} />
       <VariablesCard site={site} names={status.data.variables} />
     </>
   );
@@ -207,7 +214,7 @@ function CodeCard({ site }: { site: Site }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your code</CardTitle>
+        <CardTitle>Or upload your code</CardTitle>
         <FilesLink site={site} path="app" />
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -215,6 +222,11 @@ function CodeCard({ site }: { site: Site }) {
           Upload your project to <code className={mono}>app/</code>, so that <code className={mono}>package.json</code> is right inside it. Leave out{" "}
           <code className={mono}>node_modules</code>: the button below installs the packages here. A .zip is quickest: upload it and press Unpack.
         </p>
+        {site.app.current.dir && (
+          <Notice>
+            The site runs a version from Git now. This button switches it to the files in <code className={mono}>app/</code>.
+          </Notice>
+        )}
         <Checkbox
           label="Also run the build script"
           description="For Next.js, Nuxt, TypeScript and others that need npm run build. It can take a few minutes and a lot of RAM; on a small server, build on your computer and upload the result."
@@ -303,17 +315,26 @@ function SettingsCard({ site }: { site: Site }) {
 function VariablesCard({ site, names }: { site: Site; names: string[] }) {
   const set = useSetAppVariables(site.id);
   const job = useJobFeedback(`app-variables-${site.id}`, "Saving the variables");
-  const [text, setText] = useState("");
+  // A Shopify site starts with the names it needs; the ones left empty aren't saved.
+  const wanted = site.app.preset ? presetVariables[site.app.preset].filter((n) => !names.includes(n)) : [];
+  const [text, setText] = useState(wanted.map((n) => (n === "SHOPIFY_APP_URL" ? `${n}=https://${site.domain}` : `${n}=`)).join("\n"));
   const { vars, problems } = parseDotenv(text);
+  for (const n of wanted) if (vars[n] === "") delete vars[n];
   const count = Object.keys(vars).length;
   const busy = set.isPending || job.working;
+  const isStatic = site.kind === "static";
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Environment variables</CardTitle>
+        <CardTitle>{isStatic ? "Build variables" : "Environment variables"}</CardTitle>
         <span className="text-xs text-muted-foreground">values are never shown again</span>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {isStatic && (
+          <p className="text-sm text-muted-foreground">
+            The next deploy builds with these. What a build puts into the site's files can be read by every visitor, so don't use secrets.
+          </p>
+        )}
         {names.length > 0 ? (
           <ul className="divide-y">
             {names.map((n) => (
@@ -328,7 +349,7 @@ function VariablesCard({ site, names }: { site: Site; names: string[] }) {
                   className="text-destructive"
                   aria-label={`Delete ${n}`}
                   disabled={busy}
-                  onClick={() => confirm(`Delete ${n}? The app restarts without it.`) && set.mutate({ remove: [n] }, { onSuccess: job.start })}
+                  onClick={() => confirm(isStatic ? `Delete ${n}?` : `Delete ${n}? The app restarts without it.`) && set.mutate({ remove: [n] }, { onSuccess: job.start })}
                 >
                   <Trash2 />
                 </Button>
@@ -336,7 +357,11 @@ function VariablesCard({ site, names }: { site: Site; names: string[] }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">No variables yet. Put passwords and API keys here instead of in the code.</p>
+          <p className="text-sm text-muted-foreground">
+            {isStatic
+              ? "No variables yet. The build can read them, like VITE_API_URL."
+              : "No variables yet. Put passwords and API keys here instead of in the code."}
+          </p>
         )}
         <form
           className="flex flex-col gap-3"
@@ -366,7 +391,7 @@ function VariablesCard({ site, names }: { site: Site; names: string[] }) {
           >
             <textarea
               id="vars"
-              rows={4}
+              rows={Math.max(4, wanted.length)}
               spellCheck={false}
               autoComplete="off"
               placeholder={"API_KEY=…\nDATABASE_URL=mysql://…"}
@@ -379,7 +404,7 @@ function VariablesCard({ site, names }: { site: Site; names: string[] }) {
           <div>
             <Button type="submit" size="sm" disabled={count === 0 || problems.length > 0 || busy}>
               <JobButtonLabel state={job.state}>
-                <Save /> Save and restart
+                <Save /> {isStatic ? "Save" : "Save and restart"}
               </JobButtonLabel>
             </Button>
           </div>

@@ -121,6 +121,32 @@ type App struct {
 	MemoryMB int `json:"memory_mb,omitempty"`
 	// Port the app listens on (127.0.0.1), kept in its own unique column.
 	Port int `json:"port,omitempty"`
+	// Preset is what the site was made for ("shopify-app", "hydrogen"): the
+	// panel shows its guide. It changes nothing else.
+	Preset string `json:"preset,omitempty"`
+	Source
+	// Current is the version that is live, Previous the one before it, which
+	// Roll back returns to (if CanRollBack).
+	Current     Deployed `json:"current"`
+	Previous    Deployed `json:"previous"`
+	CanRollBack bool     `json:"can_roll_back,omitempty"`
+}
+
+// Source is the Git repository a static or Node.js site is deployed from.
+type Source struct {
+	Repo   string `json:"repo,omitempty"`   // https://… or git@host:path
+	Branch string `json:"branch,omitempty"` // "" = the repository's default
+	Subdir string `json:"subdir,omitempty"` // the project's folder in it
+	Output string `json:"output,omitempty"` // static: the build's folder ("" = Layte finds it)
+	Setup  string `json:"setup,omitempty"`  // Node.js: package.json script run before a new version starts
+}
+
+// Deployed is one version of the site. The zero value means uploaded files.
+type Deployed struct {
+	// Dir (Node.js) is the app's folder: releases/<id>, plus the subfolder.
+	Dir    string `json:"dir,omitempty"`
+	Commit string `json:"commit,omitempty"`
+	At     int64  `json:"at,omitempty"`
 }
 
 func phpSettingsJSON(p phpini.Settings) string { return toJSON(p) }
@@ -269,6 +295,19 @@ func (s *Store) SetBlockPHPShell(ctx context.Context, id int64, block bool) erro
 func (s *Store) SetOwnFPM(ctx context.Context, id int64, own bool, poolPath string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE sites SET own_fpm=?, fpm_pool=?, updated_at=? WHERE id=?`, own, poolPath, time.Now().Unix(), id)
 	return err
+}
+
+// UpdateSiteApp changes parts of how the site's app runs, on top of what is
+// stored now.
+func (s *Store) UpdateSiteApp(ctx context.Context, id int64, change func(*App)) error {
+	s.appMu.Lock()
+	defer s.appMu.Unlock()
+	site, err := s.SiteByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	change(&site.App)
+	return s.SetSiteApp(ctx, id, site.App)
 }
 
 // SetSiteApp saves how the site's app runs. Its port never changes.

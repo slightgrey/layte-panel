@@ -1,6 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { AppSettings, AppStatus, JobStarted, NodeVersion } from "./types";
+import { siteKey } from "./sites";
+import type { AppSettings, AppSource, AppStatus, JobStarted, NodeVersion, Site } from "./types";
 
 /** GET /node/versions: the Node.js versions a site can use, newest first. */
 export function useNodeVersions(enabled = true) {
@@ -48,4 +49,32 @@ export function useSetAppVariables(id: number) {
 /** POST /sites/{id}/app/install: install the packages, build if asked, restart (job). */
 export function useInstallApp(id: number) {
   return useMutation({ mutationFn: (build: boolean) => api<JobStarted>("POST", `/sites/${id}/app/install`, { build }) });
+}
+
+/** PUT /sites/{id}/app/source: where Deploy takes the site from. */
+export function useSetAppSource(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: AppSource) => api<Site>("PUT", `/sites/${id}/app/source`, v),
+    onSuccess: (site) => qc.setQueryData(siteKey(id), site),
+  });
+}
+
+/** POST /sites/{id}/app/deploy-key: the public key; made if there is none. */
+export function useDeployKey(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ public_key: string }>("POST", `/sites/${id}/app/deploy-key`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sites", id, "app"] }),
+  });
+}
+
+/** POST /sites/{id}/app/deploy: fetch, build, put live (job). */
+export function useDeploy(id: number) {
+  return useMutation({ mutationFn: () => api<JobStarted>("POST", `/sites/${id}/app/deploy`) });
+}
+
+/** POST /sites/{id}/app/rollback: the previous version again (job). */
+export function useRollBack(id: number) {
+  return useMutation({ mutationFn: () => api<JobStarted>("POST", `/sites/${id}/app/rollback`) });
 }

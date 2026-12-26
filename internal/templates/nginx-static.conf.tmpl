@@ -2,6 +2,8 @@
 {{- template "nginx-top" .}}
 
     root {{.Public}};
+    # A link to a file of another user (another site) is never followed.
+    disable_symlinks if_not_owner from=$document_root;
     index index.html index.htm;
 
 {{template "nginx-logs" .}}
