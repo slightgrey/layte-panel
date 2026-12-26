@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { defaultNode, useNodeVersions } from "@/api/app";
 import { useMe } from "@/api/auth";
 import { useCreateSite, usePHPVersions, useSite } from "@/api/sites";
 import { useCertificates } from "@/api/ssl";
@@ -50,8 +51,12 @@ export function NewSitePage() {
   const [username, setUsername] = useState("");
   const [phpVersion, setPhpVersion] = useState("");
   const [createDb, setCreateDb] = useState(true);
+  const [nodeDb, setNodeDb] = useState(false); // most Node.js apps bring their own
   const [type, setType] = useState<SiteType>("wordpress");
   const wordpress = type === "wordpress";
+  const usesPhp = type !== "static" && type !== "node";
+  const node = useNodeVersions(type === "node");
+  const [nodeVersion, setNodeVersion] = useState(defaultNode);
   const [title, setTitle] = useState("");
   const [adminUser, setAdminUser] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
@@ -81,9 +86,10 @@ export function NewSitePage() {
         domain: fullDomain,
         aliases: sub ? [] : aliases.split(/[\s,]+/).filter(Boolean),
         username: sub ? undefined : username.trim() || undefined,
-        kind: type === "laravel" ? "laravel" : "php",
-        php_version: phpValue,
-        create_db: createDb || type !== "php",
+        kind: wordpress ? "php" : type,
+        php_version: usesPhp ? phpValue : undefined,
+        app: type === "node" ? { node: nodeVersion } : undefined,
+        create_db: type === "php" ? createDb : type === "node" ? nodeDb : type !== "static",
         wordpress: wordpress ? { title: title.trim() || fullDomain, admin_user: adminUser.trim(), admin_email: adminEmail.trim() } : undefined,
         parent_site_id: sub ? parentId : undefined,
         ssl: withSSL ? { email: sslEmail.trim() } : undefined,
@@ -150,22 +156,35 @@ export function NewSitePage() {
               </>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="PHP version" htmlFor="php">
-                <Select id="php" required value={phpValue} onChange={(e) => setPhpVersion(e.target.value)} disabled={!php.data}>
-                  {versions.map((v) => (
-                    <option key={v} value={v}>
-                      PHP {v}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+              {usesPhp && (
+                <Field label="PHP version" htmlFor="php">
+                  <Select id="php" required value={phpValue} onChange={(e) => setPhpVersion(e.target.value)} disabled={!php.data}>
+                    {versions.map((v) => (
+                      <option key={v} value={v}>
+                        PHP {v}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {type === "node" && (
+                <Field label="Node.js version" htmlFor="node" hint="You can change it later. The first site on a version downloads it (60 MB).">
+                  <Select id="node" value={nodeVersion} onChange={(e) => setNodeVersion(e.target.value)}>
+                    {(node.data?.versions ?? [{ major: defaultNode }]).map((v) => (
+                      <option key={v.major} value={v.major}>
+                        Node.js {v.major}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
               {!sub && (
-                <Field label="Linux user" htmlFor="username" hint="Optional. Runs PHP and owns the files.">
+                <Field label="Linux user" htmlFor="username" hint={type === "static" ? "Optional. Owns the files." : `Optional. Runs ${usesPhp ? "PHP" : "the app"} and owns the files.`}>
                   <Input id="username" placeholder={domain ? defaultUsername(domain) : "derived from the domain"} spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
                 </Field>
               )}
             </div>
-            {php.data && versions.length === 0 && (
+            {usesPhp && php.data && versions.length === 0 && (
               <Notice tone="warning">
                 {type === "laravel" ? "Laravel needs PHP 8.3 or newer, and this server doesn't have it yet." : "No PHP version is installed on this server."}
               </Notice>
@@ -194,7 +213,7 @@ export function NewSitePage() {
           </Card>
         )}
 
-        {type === "php" && (
+        {(type === "php" || type === "node") && (
           <Card>
             <CardHeader>
               <CardTitle>Database</CardTitle>
@@ -203,8 +222,8 @@ export function NewSitePage() {
               <Checkbox
                 label="Create a MySQL database"
                 description="A database and user for this site; the password is shown once."
-                checked={createDb}
-                onChange={(e) => setCreateDb(e.target.checked)}
+                checked={type === "node" ? nodeDb : createDb}
+                onChange={(e) => (type === "node" ? setNodeDb : setCreateDb)(e.target.checked)}
               />
             </CardContent>
           </Card>
@@ -260,7 +279,7 @@ export function NewSitePage() {
           <Button type="button" variant="outline" onClick={() => navigate(sub && isAdmin ? `/sites/${parentId}` : "/sites")}>
             Cancel
           </Button>
-          <Button type="submit" disabled={create.isPending || createUser.isPending || !domainOk || !phpValue || (sub && !fullDomain)}>
+          <Button type="submit" disabled={create.isPending || createUser.isPending || !domainOk || (usesPhp && !phpValue) || (sub && !fullDomain)}>
             {create.isPending ? "Starting…" : sub ? "Add subdomain" : "Create site"}
           </Button>
         </div>

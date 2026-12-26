@@ -36,6 +36,12 @@ func TestGolden(t *testing.T) {
 	noShell.BlockShell = true
 	laravel := sslSite
 	laravel.Kind = KindLaravel
+	static := sslSite
+	static.Kind, static.PHPVersion, static.SPA = KindStatic, "", true
+	pages := site // not a single-page app
+	pages.Kind, pages.PHPVersion, pages.Redirects = KindStatic, "", redirected.Redirects
+	node := sslSite
+	node.Kind, node.PHPVersion, node.Port = KindNode, "", 21000
 	tests := []struct {
 		golden string
 		render func(Site) ([]byte, error)
@@ -44,6 +50,9 @@ func TestGolden(t *testing.T) {
 		{"nginx-site-ssl.golden", func(Site) ([]byte, error) { return Vhost(sslSite) }},
 		{"nginx-site-ssl-http2on.golden", func(Site) ([]byte, error) { return Vhost(http2On) }},
 		{"nginx-site-laravel.golden", func(Site) ([]byte, error) { return Vhost(laravel) }},
+		{"nginx-static-spa-ssl.golden", func(Site) ([]byte, error) { return Vhost(static) }},
+		{"nginx-static.golden", func(Site) ([]byte, error) { return Vhost(pages) }},
+		{"nginx-node-ssl.golden", func(Site) ([]byte, error) { return Vhost(node) }},
 		{"fpm-pool.golden", Pool},
 		{"fpm-pool-php-settings.golden", func(Site) ([]byte, error) { return Pool(tuned) }},
 		{"nginx-site-php-settings.golden", func(Site) ([]byte, error) { return Vhost(tuned) }},
@@ -89,7 +98,17 @@ func TestPaths(t *testing.T) {
 	if PoolPath("8.2", "a.test") != "/etc/php/8.2/fpm/pool.d/layte-a.test.conf" {
 		t.Error(PoolPath("8.2", "a.test"))
 	}
-	if _, err := Vhost(Site{Domain: "x.test"}); err == nil {
-		t.Error("incomplete site rendered")
+	for name, x := range map[string]Site{
+		"no user":           {Domain: "x.test"},
+		"PHP, no version":   {Domain: "x.test", User: "xtest"},
+		"Node.js, no port":  {Domain: "x.test", User: "xtest", Kind: KindNode},
+		"Node.js, bad port": {Domain: "x.test", User: "xtest", Kind: KindNode, Port: 22},
+	} {
+		if _, err := Vhost(x); err == nil {
+			t.Errorf("%s: incomplete site rendered", name)
+		}
+	}
+	if _, err := Pool(Site{Domain: "x.test", User: "xtest", PHPVersion: "8.3", Kind: KindNode, Port: 21000}); err == nil {
+		t.Error("PHP pool rendered for a Node.js site")
 	}
 }

@@ -101,6 +101,7 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/sites/{id}/vhost", read("sites:read", s.handleSiteVhost))
 	mux.Handle("GET /api/v1/sites/{id}/disk", readSite("sites:read", s.handleSiteDisk))
 	mux.Handle("GET /api/v1/php/versions", readAccount("sites:read", s.handlePHPVersions))
+	mux.Handle("GET /api/v1/node/versions", readAccount("sites:read", s.handleNodeVersions))
 	mux.Handle("GET /api/v1/ssl", readAccount("ssl:read", s.handleListSSL))
 	mux.Handle("GET /api/v1/databases", readAccount("databases:read", s.handleListDatabases))
 	mux.Handle("GET /api/v1/cron", readAccount("cron:read", s.handleListCron))
@@ -138,7 +139,15 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/sites/{id}/wp-debug", siteAuthed(s.handleGetWPDebug))
 	mux.Handle("PUT /api/v1/sites/{id}/wp-debug", siteAuthed(s.handleSetWPDebug))
 
+	// Static and Node.js sites (session only).
+	mux.Handle("GET /api/v1/sites/{id}/app", siteAuthed(s.handleAppStatus))
+	mux.Handle("PUT /api/v1/sites/{id}/app", siteAuthed(s.handleSetApp))
+	mux.Handle("PUT /api/v1/sites/{id}/app/variables", siteAuthed(s.handleSetAppVars))
+	mux.Handle("POST /api/v1/sites/{id}/app/install", siteAuthed(s.handleInstallApp))
+	mux.Handle("POST /api/v1/sites/{id}/app/{op}", siteAuthed(s.handleControlApp))
+
 	// Files (session only).
+	mux.Handle("POST /api/v1/sites/{id}/unpack", siteAuthed(s.handleUnpack))
 	mux.Handle("GET /api/v1/sites/{id}/files", siteAuthed(s.handleListFiles))
 	mux.Handle("GET /api/v1/sites/{id}/files/content", siteAuthed(s.handleReadFile))
 	mux.Handle("PUT /api/v1/sites/{id}/files/content", siteAuthed(s.handleSaveFile))

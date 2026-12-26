@@ -25,7 +25,7 @@ type Site struct {
 	Aliases    []string
 	User       string
 	PHPVersion string
-	// Kind is what runs the site: "" or KindPHP, or KindLaravel.
+	// Kind is what runs the site: one of the Kind constants ("" = KindPHP).
 	Kind    string
 	SSL     bool   // serve HTTPS with the Let's Encrypt cert CertName()
 	WebUser string // nginx's worker user, owns the FPM socket ("" = www-data)
@@ -48,12 +48,37 @@ type Site struct {
 	// OwnFPM: the site belongs to a site login, whose PHP runs in its own
 	// PHP-FPM master (and resource limits); its pool and socket live there.
 	OwnFPM bool
+	// Port is a Node.js app's port on 127.0.0.1.
+	Port int
+	// SPA: a static site whose unknown addresses open index.html (a
+	// single-page app does its own routing).
+	SPA bool
 }
 
 // Site kinds (sites.kind in the database). WordPress is a KindPHP site.
 const (
 	KindPHP     = "php"
 	KindLaravel = "laravel"
+	KindStatic  = "static" // files only (a built React, Vue or Angular app)
+	KindNode    = "node"   // a Node.js app behind nginx
+)
+
+// ValidKind reports whether kind is one of the constants ("" counts as PHP).
+func ValidKind(kind string) bool {
+	switch kind {
+	case "", KindPHP, KindLaravel, KindStatic, KindNode:
+		return true
+	}
+	return false
+}
+
+// UsesPHP reports whether sites of this kind have a PHP version and pool.
+func UsesPHP(kind string) bool { return kind != KindStatic && kind != KindNode }
+
+// A Node.js app's port, one per app.
+const (
+	MinAppPort = 21000
+	MaxAppPort = 21999
 )
 
 // AccountPoolPath is a site login's pool, in its own PHP-FPM master.
@@ -151,13 +176,29 @@ func (s Site) RedirectsFile() string { return RedirectsPath(s.Domain) }
 func Redirects(s Site) ([]byte, error) { return render("nginx-redirects.conf.tmpl", s) }
 
 // Vhost renders the nginx server block.
-func Vhost(s Site) ([]byte, error) { return render("nginx-site.conf.tmpl", s) }
+func Vhost(s Site) ([]byte, error) {
+	switch s.Kind {
+	case KindStatic:
+		return render("nginx-static.conf.tmpl", s)
+	case KindNode:
+		return render("nginx-node.conf.tmpl", s)
+	}
+	return render("nginx-site.conf.tmpl", s)
+}
 
 // Pool renders the PHP-FPM pool.
-func Pool(s Site) ([]byte, error) { return render("fpm-pool.conf.tmpl", s) }
+func Pool(s Site) ([]byte, error) {
+	if !UsesPHP(s.Kind) {
+		return nil, fmt.Errorf("%s has no PHP (it is a %s site)", s.Domain, s.Kind)
+	}
+	return render("fpm-pool.conf.tmpl", s)
+}
 
 func render(name string, s Site) ([]byte, error) {
-	if s.Domain == "" || s.User == "" || s.PHPVersion == "" {
+	incomplete := s.Domain == "" || s.User == ""
+	incomplete = incomplete || (UsesPHP(s.Kind) && s.PHPVersion == "")
+	incomplete = incomplete || (s.Kind == KindNode && (s.Port < MinAppPort || s.Port > MaxAppPort))
+	if incomplete {
 		return nil, fmt.Errorf("render %s: incomplete site %+v", name, s)
 	}
 	var buf bytes.Buffer

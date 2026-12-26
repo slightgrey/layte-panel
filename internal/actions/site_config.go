@@ -24,7 +24,10 @@ type SiteConfigParams struct {
 	Username   string   `json:"username"`
 	PHPVersion string   `json:"php_version"`
 	SSL        bool     `json:"ssl,omitempty"`
-	Kind       string   `json:"kind,omitempty"` // templates.KindPHP ("" too) or KindLaravel
+	Kind       string   `json:"kind,omitempty"` // one of the templates.Kind constants ("" = PHP)
+	// Port of a Node.js app; SPA for a static single-page app.
+	Port int  `json:"port,omitempty"`
+	SPA  bool `json:"spa,omitempty"`
 	// PHP settings for the pool (and the vhost's upload size / timeout).
 	PHP phpini.Settings `json:"php,omitempty"`
 	// Page cache (nginx FastCGI cache) in the vhost.
@@ -79,7 +82,7 @@ func (p SiteConfigParams) Validate() error {
 	if err := validate.SiteUsername(p.Username); err != nil {
 		return err
 	}
-	if p.Kind != "" && p.Kind != templates.KindPHP && p.Kind != templates.KindLaravel {
+	if !templates.ValidKind(p.Kind) {
 		return fmt.Errorf("unknown site kind %q", p.Kind)
 	}
 	if p.WebRoot != "" {
@@ -107,11 +110,24 @@ func (p SiteConfigParams) Validate() error {
 	if p.PHP != p.PHP.Normalize() {
 		return fmt.Errorf("php settings must be in normalised form")
 	}
+	if p.Kind == templates.KindNode {
+		if err := validAppPort(p.Port); err != nil {
+			return err
+		}
+	} else if p.Port != 0 {
+		return errors.New("only a Node.js site has a port")
+	}
+	if !templates.UsesPHP(p.Kind) {
+		if p.PHPVersion != "" || p.Cache.Enabled || p.WebRoot != "" {
+			return fmt.Errorf("a %s site has no PHP, page cache or own web root", p.Kind)
+		}
+		return nil
+	}
 	return validate.PHPVersion(p.PHPVersion, []string{p.PHPVersion}) // format; installed is checked in the handler
 }
 
 func (p SiteConfigParams) site() templates.Site {
-	return templates.Site{Domain: p.Domain, Kind: p.Kind, Aliases: p.Aliases, User: p.Username, PHPVersion: p.PHPVersion, SSL: p.SSL, PHP: p.PHP, Cache: p.Cache, WebRoot: p.WebRoot, OwnCert: p.OwnCert, Redirects: p.Redirects, BlockShell: p.BlockShell, OwnFPM: p.OwnFPM}
+	return templates.Site{Domain: p.Domain, Kind: p.Kind, Aliases: p.Aliases, User: p.Username, PHPVersion: p.PHPVersion, SSL: p.SSL, PHP: p.PHP, Cache: p.Cache, WebRoot: p.WebRoot, OwnCert: p.OwnCert, Redirects: p.Redirects, BlockShell: p.BlockShell, OwnFPM: p.OwnFPM, Port: p.Port, SPA: p.SPA}
 }
 
 // checkWebRoot: config writes for an adopted site need its vhost taken over.
@@ -268,8 +284,10 @@ func (d Deps) vhostFiles(domain string) (path, link string) {
 
 // nginxVhostWrite renders and safely installs + enables the site's vhost.
 func (d Deps) nginxVhostWrite(ctx context.Context, _ agent.Actor, p SiteConfigParams) (any, error) {
-	if err := d.requireInstalledPHP(p.PHPVersion); err != nil {
-		return nil, err
+	if templates.UsesPHP(p.Kind) {
+		if err := d.requireInstalledPHP(p.PHPVersion); err != nil {
+			return nil, err
+		}
 	}
 	if err := d.checkWebRoot(ctx, p); err != nil {
 		return nil, err

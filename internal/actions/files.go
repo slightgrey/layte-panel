@@ -38,7 +38,11 @@ func (h helperFileOps) Run(ctx context.Context, as system.Credential, req fileop
 	if err != nil {
 		return fileops.Response{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	timeout := 30 * time.Second
+	if req.Op == "unpack" {
+		timeout = unpackTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	res, err := h.runner.RunCmd(ctx, system.Cmd{Bin: h.bin, Args: []string{"fsop"}, Stdin: in, As: &as})
 	if err != nil {
@@ -117,7 +121,7 @@ func (p FSParams) validate(ops []string) error {
 	if _, err := fileops.CleanPath(p.Path); err != nil {
 		return err
 	}
-	if p.Op == "rename" {
+	if p.Op == "rename" || p.Op == "unpack" {
 		if _, err := fileops.CleanPath(p.To); err != nil {
 			return err
 		}
@@ -212,6 +216,18 @@ func (d Deps) fsRead(ctx context.Context, _ agent.Actor, p FSReadParams) (any, e
 }
 
 func (d Deps) fsWrite(ctx context.Context, _ agent.Actor, p FSWriteParams) (any, error) {
+	return d.fsDo(ctx, FSParams(p))
+}
+
+// unpackTimeout bounds unpacking one archive.
+const unpackTimeout = 5 * time.Minute
+
+// FSUnpackParams unpack the .zip Path into the folder To.
+type FSUnpackParams FSParams
+
+func (p FSUnpackParams) Validate() error { return FSParams(p).validate([]string{"unpack"}) }
+
+func (d Deps) fsUnpack(ctx context.Context, _ agent.Actor, p FSUnpackParams) (any, error) {
 	return d.fsDo(ctx, FSParams(p))
 }
 

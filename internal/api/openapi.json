@@ -42,7 +42,18 @@
           "managed": { "type": "boolean", "description": "true if created by Layte Panel; imported sites are read-only" },
           "source": { "type": "string", "enum": ["created", "imported"] },
           "wordpress": { "type": "boolean" },
-          "kind": { "type": "string", "enum": ["php", "laravel"], "description": "what runs the site (WordPress sites are php)" },
+          "kind": { "type": "string", "enum": ["php", "laravel", "static", "node"], "description": "what runs the site (WordPress sites are php)" },
+          "app": {
+            "type": "object",
+            "description": "settings of a static or Node.js site; empty for the others",
+            "properties": {
+              "spa": { "type": "boolean", "description": "static: unknown addresses open index.html" },
+              "node": { "type": "string", "examples": ["24"] },
+              "start": { "type": "string", "description": "package.json script or file" },
+              "memory_mb": { "type": "integer", "description": "RAM limit" },
+              "port": { "type": "integer", "description": "where the app listens on 127.0.0.1" }
+            }
+          },
           "ssl": { "type": "boolean" },
           "db_name": { "type": "string" },
           "db_user": { "type": "string" },
@@ -186,6 +197,16 @@
         "description": "Scope: `sites:read`.",
         "responses": {
           "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "versions": { "type": "array", "items": { "type": "string" } } } } } } },
+          "default": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/node/versions": {
+      "get": {
+        "summary": "Node.js versions a site can use",
+        "description": "Scope: `sites:read`. The first is the newest.",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "versions": { "type": "array", "items": { "type": "object", "properties": { "major": { "type": "string", "examples": ["24"] }, "version": { "type": "string" }, "eol": { "type": "string", "description": "end of its security updates" } } } } } } } } },
           "default": { "$ref": "#/components/responses/Error" }
         }
       }

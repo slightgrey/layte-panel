@@ -55,11 +55,13 @@ func DevDeps(dir string) (Deps, error) {
 		Users:    system.DirUsers{FS: root},
 		WPCLI:    devTool{wpCLI, root},
 		Composer: devTool{composer, root},
+		Node:     devNode{root},
 		FileOps:  localFileOps{base: absDir},
 		Now:      time.Now,
 		// Dev sites aren't served, so they always "answer" 200.
 		SiteCheck:      func(context.Context, string, bool) (int, error) { return 200, nil },
-		SelfBin:        "/usr/local/bin/layte",
+		AppCheck:       func(_ context.Context, domain string, _ int) (int, error) { return devAppCheck(root, domain) },
+		SelfBin:        devSelfBin,
 		InterfaceAddrs: devInterfaceAddrs,
 	}, nil
 }
@@ -139,6 +141,9 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 			return system.Result{Stdout: b}, nil
 		}
 		args := c.Args
+		if res, ok, err := fakeApp(root, c); ok {
+			return res, err
+		}
 		switch {
 		case c.Bin == systemctl && len(args) > 0 && args[0] == "show":
 			b, err := fs.ReadFile(cmds, "systemctl-show.txt")
@@ -251,6 +256,53 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 		return system.Result{}, fmt.Errorf("run %s: %w", c.Bin, system.ErrNotFound)
 	}
 	return handle
+}
+
+const devSelfBin = "/usr/local/bin/layte"
+
+// fakeApp answers systemctl for a Node.js app's service (one file per app
+// remembers whether it "runs") and pretends its builds work.
+func fakeApp(root system.FS, c system.Cmd) (res system.Result, ok bool, err error) {
+	if c.Bin == devSelfBin && len(c.Args) > 0 && c.Args[0] == "app-run" {
+		time.Sleep(300 * time.Millisecond)
+		return res, true, nil
+	}
+	if c.Bin != systemctl || len(c.Args) < 2 {
+		return res, false, nil
+	}
+	unit := c.Args[len(c.Args)-1]
+	if !strings.HasPrefix(unit, appUnitPrefix) || len(c.Args) > 4 {
+		return res, false, nil // e.g. the Services page asks about many units at once
+	}
+	const dir = "/var/lib/layte-dev/app"
+	set := func(state string) error {
+		root.MkdirAll(dir, 0o755)
+		return root.WriteFileAtomic(dir+"/"+unit, []byte(state), 0o644)
+	}
+	switch c.Args[0] {
+	case "restart", "start":
+		return res, true, set("active")
+	case "disable", "stop":
+		return res, true, set("inactive")
+	case "show":
+		if ok, _ := root.Exists(systemdUnitDir + "/" + unit); !ok {
+			return system.Result{Stdout: []byte("LoadState=not-found\nActiveState=inactive\n")}, true, nil
+		}
+		state, enabled := "inactive", "disabled"
+		if b, err := root.ReadFile(dir + "/" + unit); err == nil && string(b) == "active" {
+			state, enabled = "active", "enabled"
+		}
+		return system.Result{Stdout: []byte("LoadState=loaded\nActiveState=" + state + "\nUnitFileState=" + enabled +
+			"\nResult=success\nExecMainStatus=0\nNRestarts=0\nMemoryCurrent=56623104\nActiveEnterTimestamp=Thu 2026-11-13 08:12:41 UTC\n")}, true, nil
+	}
+	return res, true, nil
+}
+
+func devAppCheck(root system.FS, domain string) (int, error) {
+	if b, err := root.ReadFile("/var/lib/layte-dev/app/" + appUnit(domain)); err == nil && string(b) == "active" {
+		return 200, nil
+	}
+	return 0, fmt.Errorf("connection refused")
 }
 
 // devQuotaOpt is ",usrquota" once the fake fstab has it.

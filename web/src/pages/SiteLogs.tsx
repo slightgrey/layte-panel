@@ -1,6 +1,6 @@
 import { ExternalLink, ScrollText } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLogSources } from "@/api/logs";
 import type { Site } from "@/api/types";
 import { LogViewer } from "@/components/LogViewer";
@@ -16,8 +16,9 @@ function LogsTab({ site }: { site: Site }) {
   const sources = useLogSources();
   const mine = (sources.data?.sources ?? []).filter((s) => s.site_id === site.id);
   const [picked, setPicked] = useState<string | null>(null);
-  // Default to the site's first log until the user picks one.
-  const path = picked && mine.some((s) => s.path === picked) ? picked : (mine[0]?.path ?? null);
+  // Default to the log in the link (?log=app), else the site's first one, until the user picks one.
+  const linked = `/logs/${useSearchParams()[0].get("log")}.log`;
+  const path = picked && mine.some((s) => s.path === picked) ? picked : ((mine.find((s) => s.path.endsWith(linked)) ?? mine[0])?.path ?? null);
 
   if (sources.isPending) return <Spinner />;
   if (sources.error) return <p className="text-sm text-destructive">{sources.error.message}</p>;

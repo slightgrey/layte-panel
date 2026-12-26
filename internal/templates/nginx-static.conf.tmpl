@@ -1,0 +1,41 @@
+# Managed by Layte Panel — do not edit by hand (site: {{.Domain}})
+{{- template "nginx-top" .}}
+
+    root {{.Public}};
+    index index.html index.htm;
+
+{{template "nginx-logs" .}}
+
+{{template "nginx-dotfiles" .}}
+    # Nothing runs PHP here: never show its source.
+    location ~* \.php$ {
+        deny all;
+    }
+
+{{- template "nginx-redirects" .}}
+{{- if .SPA}}
+
+    # Single-page app: unknown addresses open index.html, and the app shows
+    # the right page.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+{{- else}}
+
+    error_page 404 /404.html;
+    location / {
+        try_files $uri $uri.html $uri/ =404;
+    }
+{{- end}}
+
+    # Browsers ask again for the page itself, so a new build shows at once.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location ~* \.(?:css|m?js|jpe?g|png|gif|ico|svg|webp|avif|woff2?)$ {
+        expires 30d;
+        access_log off;
+        try_files $uri =404;
+    }
+}

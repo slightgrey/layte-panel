@@ -60,6 +60,9 @@ func serviceOp(name string) (ServiceOp, bool) {
 	if m := acctRedisRe.FindStringSubmatch(name); m != nil && validate.SiteUsername(m[1]) == nil {
 		return ServiceOp{Op: "restart"}, true
 	}
+	if domain, ok := strings.CutPrefix(name, appUnitPrefix); ok && validDomain(domain) == nil {
+		return ServiceOp{Op: "restart"}, true
+	}
 	return ServiceOp{}, false // ufw (its rules are on the Security page), layte, layte-agent, …
 }
 
@@ -72,7 +75,7 @@ type ServiceDetail struct {
 }
 
 // servicesDetail lists the server's services (the dashboard's, plus Redis,
-// sshguard and the site logins' own PHP and Redis) with what each uses and
+// sshguard, the site logins' own PHP and Redis, and Node.js apps) with what each uses and
 // the action it offers.
 func (d Deps) servicesDetail(ctx context.Context, _ agent.Actor, _ agent.NoParams) (any, error) {
 	units := append([]string{}, coreServices...)
@@ -86,7 +89,8 @@ func (d Deps) servicesDetail(ctx context.Context, _ agent.Actor, _ agent.NoParam
 	}
 	own, _ := d.FS.Glob(systemdUnitDir + "/layte-fpm-*.service")
 	redis, _ := d.FS.Glob(systemdUnitDir + "/multi-user.target.wants/layte-redis@*.service")
-	for _, p := range append(own, redis...) {
+	apps, _ := d.FS.Glob(systemdUnitDir + "/" + appUnitPrefix + "*.service")
+	for _, p := range slices.Concat(own, redis, apps) {
 		units = append(units, strings.TrimSuffix(path.Base(p), ".service"))
 	}
 	args := []string{"show", "--no-pager", "--property=Id,Description,LoadState,ActiveState,SubState,UnitFileState,ActiveEnterTimestamp,MemoryCurrent"}

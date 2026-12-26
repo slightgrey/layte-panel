@@ -140,6 +140,16 @@ export function layteConfigs(site: Site) {
   return site.managed || (site.adopted && site.nginx_managed);
 }
 
+/** Static and Node.js sites have no PHP (nor its settings, caches or WordPress tools). */
+export function usesPHP(site: Site) {
+  return site.kind !== "static" && site.kind !== "node";
+}
+
+/** Where the site's code is: nginx serves it, or Node.js runs it. */
+export function siteFolder(site: Site) {
+  return site.kind === "node" ? site.root_path.replace(/public$/, "app") : site.root_path;
+}
+
 /** GET /sites/{id}/takeover: what letting Layte manage the nginx config changes (nothing is changed). */
 export function useTakeoverPreview(id: number) {
   return useQuery({

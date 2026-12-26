@@ -4,7 +4,7 @@ import { type FormEvent, lazy, type ReactNode, Suspense, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useIsAdmin } from "@/api/auth";
 import { databasesKey, useDatabases } from "@/api/databases";
-import { layteConfigs, siteKey, sitesKey, useDeleteSite, useSetPHPShell, useSiteDisk, usePHPVersions, useSite, useSiteVhost, useSwitchPHP } from "@/api/sites";
+import { layteConfigs, siteKey, sitesKey, useDeleteSite, useSetPHPShell, useSiteDisk, usePHPVersions, siteFolder, usesPHP, useSite, useSiteVhost, useSwitchPHP } from "@/api/sites";
 import type { SetupLink, Site } from "@/api/types";
 import { JobButtonLabel, useJobFeedback } from "@/components/JobFeedback";
 import { JobProgress } from "@/components/JobProgress";
@@ -208,7 +208,7 @@ function DeleteSite({ site }: { site: Site }) {
         ) : (
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              This removes the nginx config and PHP-FPM pool, so the site stops being served.
+              This removes the nginx config and {site.kind === "node" ? "stops the app" : site.kind === "static" ? "certificate" : "PHP-FPM pool"}, so the site stops being served.
             </p>
             <Checkbox
               label="Delete all site files"
@@ -330,11 +330,20 @@ function OverviewCard({ site: s, isAdmin }: { site: Site; isAdmin: boolean }) {
           ) : (
             <Row label="Aliases">{s.aliases.length ? s.aliases.join(", ") : "–"}</Row>
           )}
-          <Row label="PHP version">
-            {layteConfigs(s) && s.status === "active" ? <PHPSwitch site={s} /> : s.php_version || "none (static)"}
-          </Row>
-          <Row label="Web root">
-            <span className={mono}>{s.root_path || "–"}</span>
+          {usesPHP(s) ? (
+            <Row label="PHP version">
+              {layteConfigs(s) && s.status === "active" ? <PHPSwitch site={s} /> : s.php_version || "none (static)"}
+            </Row>
+          ) : (
+            <Row label="Type">
+              {s.kind === "node" ? `Node.js ${s.app.node} app` : s.app.spa ? "Static files, as a single-page app" : "Static files"}{" "}
+              <Link to={`/sites/${s.id}/app`} className="text-primary hover:underline">
+                Open the App tab
+              </Link>
+            </Row>
+          )}
+          <Row label={s.kind === "node" ? "App folder" : "Web root"}>
+            <span className={mono}>{siteFolder(s) || "–"}</span>
           </Row>
           <Row label="Size on disk">
             <DiskSize site={s} />

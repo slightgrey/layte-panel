@@ -1,0 +1,46 @@
+{{- /* Parts every site's vhost shares, whatever runs it. */ -}}
+{{define "nginx-top"}}{{- if .SSL}}
+# HTTP: only ACME challenges (renewals); everything else goes to HTTPS.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{.Domain}}{{range .Aliases}} {{.}}{{end}};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{.Public}};
+    }
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+{{- end}}
+server {
+{{- if .SSL}}
+    listen 443 ssl{{if not .HTTP2On}} http2{{end}};
+    listen [::]:443 ssl{{if not .HTTP2On}} http2{{end}};
+{{- if .HTTP2On}}
+    http2 on;
+{{- end}}
+
+    ssl_certificate     {{.CertLive}}/fullchain.pem;
+    ssl_certificate_key {{.CertLive}}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:LayteSSL:10m;
+    ssl_session_timeout 1d;
+{{- else}}
+    listen 80;
+    listen [::]:80;
+{{- end}}
+    server_name {{.Domain}}{{range .Aliases}} {{.}}{{end}};{{end}}
+{{define "nginx-logs"}}    access_log {{.DataDir}}/logs/access.log;
+    error_log  {{.DataDir}}/logs/error.log;{{end}}
+{{define "nginx-dotfiles"}}    # Never serve dotfiles (.git, .env, .htaccess), except ACME challenges.
+    location ~ /\.(?!well-known/) {
+        deny all;
+    }{{end}}
+{{define "nginx-redirects"}}{{- if .Redirects}}
+
+    # Redirects (set on the site's Redirects tab).
+    include {{.RedirectsFile}};
+{{- end}}{{end}}

@@ -48,32 +48,32 @@ Work from top to bottom. Tick a task only when its "done when" is true and `go t
 - [ ] **2.8 Ship.** VM test, new `docs/site-types.md`; then PR, release, live.
 
 ## PR 3: Static sites and Node.js apps (upload)
-- [ ] **3.1 nginx templates.** `nginx-static` and `nginx-node`, sharing the top part with the PHP one.
+- [x] **3.1 nginx templates.** `nginx-static` and `nginx-node`, sharing the top part with the PHP one.
   - Files: `internal/templates`
   - Done when: the existing PHP golden files are unchanged.
-- [ ] **3.2 PHP-only features.** Refused by the server and hidden in the panel for these types.
+- [x] **3.2 PHP-only features.** Refused by the server and hidden in the panel for these types.
   - Files: every use of `LayteConfigs()` and `PHPVersion`; `SiteDetail.tsx`, `SiteShell.tsx`
   - Done when: each of those endpoints has a test.
-- [ ] **3.3 Static sites.** With the single-page app option.
+- [x] **3.3 Static sites.** With the single-page app option.
   - Done when: a deep link loads and SSL renews.
-- [ ] **3.4 Unpack .zip.** In Files, as the site's user.
+- [x] **3.4 Unpack .zip.** In Files, as the site's user.
   - Files: `internal/fileops`, `web/src/pages/SiteFiles.tsx`
   - Done when: `..`, links and oversized archives are refused.
-- [ ] **3.5 Node runtime.** Install 22, 24 and 26 with pinned hashes, amd64 and arm64.
+- [x] **3.5 Node runtime.** Install 22, 24 and 26 with pinned hashes, amd64 and arm64.
   - Files: `internal/actions/noderuntime.go`
   - Done when: a wrong hash is refused and the server's own Node is untouched.
-- [ ] **3.6 App service.** Unit file, `layte app-run`, port assignment, logrotate.
+- [x] **3.6 App service.** Unit file, `layte app-run`, port assignment, logrotate.
   - Files: `internal/actions/app.go`, `cmd/layte`
   - Done when: the app survives a reboot and a crash, and can't read other sites.
-- [ ] **3.7 Environment variables.** Root-only file; names shown, values never.
+- [x] **3.7 Environment variables.** Root-only file; names shown, values never.
   - Done when: a test searches the API, logs and audit log for a saved value and finds nothing.
-- [ ] **3.8 App tab.** Status, start/stop/restart, Node version, start command, variables, install and restart.
+- [x] **3.8 App tab.** Status, start/stop/restart, Node version, start command, variables, install and restart.
   - Files: `web/src/pages/SiteApp.tsx`, `internal/api/handlers_app.go`
   - Done when: every action works for an admin and for a site login.
-- [ ] **3.9 Limits.** Apps move in and out of the login's limits.
+- [x] **3.9 Limits.** Apps move in and out of the login's limits.
   - Files: `internal/sites/account.go`
   - Done when: adding and deleting a login both work while the app runs.
-- [ ] **3.10 Clean-up.** Deleting a site or a failed create removes the service, port, variables and logrotate file.
+- [x] **3.10 Clean-up.** Deleting a site or a failed create removes the service, port, variables and logrotate file.
   - Done when: a test finds nothing left.
 - [ ] **3.11 Ship.** VM test with Express, Next.js and a React build; docs; then PR, release, live.
 

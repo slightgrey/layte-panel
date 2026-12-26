@@ -37,6 +37,8 @@ func main() {
 		err = runFsop()
 	case "cron-exec": // internal: a site login's cron job, started by cron
 		err = runCronExec(args)
+	case "app-run": // internal: starts a site's Node.js app, called by its systemd service
+		err = runAppRun(args)
 	case "version", "--version", "-v":
 		fmt.Println("layte", version)
 	case "help", "--help", "-h":

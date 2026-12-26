@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/slightgrey/layte-panel/internal/actions"
@@ -34,6 +35,8 @@ type Service struct {
 	Jobs  *jobs.Runner
 	// Logger gets warnings about best-effort clean-ups (nil: slog's default).
 	Logger *slog.Logger
+
+	portMu sync.Mutex // one Node.js site at a time picks its port
 }
 
 // Log returns the service's logger.
@@ -64,8 +67,11 @@ func conflict(code, format string, args ...any) *Error {
 // CreateRequest is the "New site" form.
 type CreateRequest struct {
 	Domain string `json:"domain"`
-	// Kind is what runs the site: "php" (the default; WordPress too) or "laravel".
-	Kind       string           `json:"kind"`
+	// Kind is what runs the site: "php" (the default; WordPress too),
+	// "laravel", "static" or "node".
+	Kind string `json:"kind"`
+	// App are the settings of a static or Node.js site (nil = defaults).
+	App        *AppFields       `json:"app"`
 	Aliases    []string         `json:"aliases"`
 	Username   string           `json:"username"` // optional; derived from the domain
 	PHPVersion string           `json:"php_version"`
@@ -106,17 +112,35 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 	if err != nil {
 		return "", 0, badRequest("%v", err)
 	}
-	var installed []string
-	if err := s.Agent.Call(ctx, "php.versions", actor, nil, &installed); err != nil {
-		return "", 0, err
+	if !templates.ValidKind(req.Kind) {
+		return "", 0, badRequest("unknown site type %q", req.Kind)
 	}
-	if err := validate.PHPVersion(req.PHPVersion, installed); err != nil {
-		return "", 0, badRequest("%v", err)
+	var app store.App
+	if templates.UsesPHP(req.Kind) {
+		if req.App != nil {
+			return "", 0, badRequest("a PHP site has no app settings")
+		}
+		var installed []string
+		if err := s.Agent.Call(ctx, "php.versions", actor, nil, &installed); err != nil {
+			return "", 0, err
+		}
+		if err := validate.PHPVersion(req.PHPVersion, installed); err != nil {
+			return "", 0, badRequest("%v", err)
+		}
+	} else {
+		if req.PHPVersion != "" || req.WordPress != nil {
+			return "", 0, badRequest("a %s site has no PHP", req.Kind)
+		}
+		if req.Kind == templates.KindStatic && req.CreateDB {
+			return "", 0, badRequest("a static site can't use a database")
+		}
+		if app, err = newApp(req.Kind, req.App); err != nil {
+			return "", 0, err
+		}
 	}
 	switch req.Kind {
 	case "":
 		req.Kind = templates.KindPHP
-	case templates.KindPHP:
 	case templates.KindLaravel:
 		if req.WordPress != nil {
 			return "", 0, badRequest("choose either Laravel or WordPress")
@@ -125,8 +149,6 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 			return "", 0, err
 		}
 		req.CreateDB = true // sessions and the cache are kept in it
-	default:
-		return "", 0, badRequest("unknown site type %q", req.Kind)
 	}
 	if req.WordPress != nil {
 		req.CreateDB = true // WordPress needs a database
@@ -201,16 +223,14 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 	site := store.Site{
 		Domain: domain, Aliases: aliases, SystemUser: username, RootPath: tsite.Dir() + "/public",
 		PHPVersion: req.PHPVersion, Managed: true, Source: "created", WordPress: req.WordPress != nil, Kind: req.Kind,
-		Status: "creating", NginxConf: templates.VhostPath(domain), FPMPool: templates.PoolPath(req.PHPVersion, domain),
+		Status: "creating", NginxConf: templates.VhostPath(domain), App: app,
 		ParentSiteID: parent.ID,
 		// A subdomain site of a site login: PHP shell functions follow the main site.
 		BlockPHPShell: parent.BlockPHPShell,
 		// …and so do its PHP-FPM master and resource limits.
 		OwnFPM: parent.OwnFPM,
 	}
-	if site.OwnFPM {
-		site.FPMPool = poolPath(site, site.PHPVersion)
-	}
+	site.FPMPool = poolPath(site, site.PHPVersion)
 	if req.CreateDB {
 		base := username
 		if parent.ID != 0 { // the main site's database is already named after the user
@@ -220,6 +240,17 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 			return "", 0, err
 		}
 		site.DBUser = site.DBName
+	}
+	if site.Kind == templates.KindNode {
+		info, err := s.NodeInfo(ctx, actor)
+		if err != nil {
+			return "", 0, err
+		}
+		s.portMu.Lock() // until the site has its port
+		defer s.portMu.Unlock()
+		if site.App.Port, err = s.Store.FreeAppPort(ctx, info.UsedPorts); err != nil {
+			return "", 0, conflict("no_port", "%v", err)
+		}
 	}
 	siteID, err = s.Store.CreateSite(ctx, site)
 	if errors.Is(err, store.ErrExists) {
@@ -315,16 +346,31 @@ func (s *Service) runCreate(ctx context.Context, j *jobs.Job, actor agent.Actor,
 		})
 	}
 
-	j.Step("Configure PHP " + site.PHPVersion + " (FPM pool)")
 	s.refreshShellFlag(ctx, &site) // a login may have been created for it meanwhile
 	cfg.BlockShell, cfg.OwnFPM = site.BlockPHPShell, site.OwnFPM
 	site.FPMPool = poolPath(site, site.PHPVersion)
-	if err := call("php.pool_write", cfg); err != nil {
-		return err
+	if site.UsesPHP() {
+		j.Step("Configure PHP " + site.PHPVersion + " (FPM pool)")
+		if err := call("php.pool_write", cfg); err != nil {
+			return err
+		}
+		undo.push("remove PHP-FPM pool", func(ctx context.Context) error {
+			return s.Agent.Call(ctx, "php.pool_remove", actor, poolRemoveParams(site, site.PHPVersion), nil)
+		})
 	}
-	undo.push("remove PHP-FPM pool", func(ctx context.Context) error {
-		return s.Agent.Call(ctx, "php.pool_remove", actor, poolRemoveParams(site, site.PHPVersion), nil)
-	})
+	if site.Kind == templates.KindNode {
+		j.Step("Install Node.js " + site.App.Node + " and the app's service")
+		undo.push("remove the app's service", func(ctx context.Context) error {
+			return s.longCall(ctx, 2*time.Minute, "app.remove", actor, appRef(site), nil)
+		})
+		if err := s.writeApp(ctx, actor, site, true); err != nil {
+			return err
+		}
+		j.Step("Start the app")
+		if err := s.startApp(ctx, j, actor, site); err != nil {
+			return err
+		}
+	}
 
 	j.Step("Configure nginx")
 	var vhost struct {
@@ -383,11 +429,11 @@ func (s *Service) runCreate(ctx context.Context, j *jobs.Job, actor agent.Actor,
 	if s.refreshShellFlag(ctx, &site) {
 		if want := site.OwnFPM; want != cfg.OwnFPM {
 			site.OwnFPM = cfg.OwnFPM // where it is now
-			j.Step("Move PHP into the site login's limits")
+			j.Step("Move the site into its login's limits")
 			if err := s.moveFPM(ctx, actor, &site, want); err != nil {
 				return err
 			}
-		} else if site.BlockPHPShell != cfg.BlockShell {
+		} else if site.UsesPHP() && site.BlockPHPShell != cfg.BlockShell {
 			j.Step("Update the PHP pool for the site's login")
 			c := s.siteConfig(site, false)
 			c.Aliases = aliases
@@ -505,8 +551,14 @@ func (s *Service) Delete(ctx context.Context, actor agent.Actor, site store.Site
 				j.Log("Warning: revoking failed (%v); the certificate will simply expire.", err)
 			}
 		}
-		j.Step("Remove PHP-FPM pool")
+		if site.Kind == templates.KindNode {
+			j.Step("Stop the app and remove its service")
+			if err := s.longCall(ctx, 2*time.Minute, "app.remove", actor, appRef(site), nil); err != nil {
+				return fail(err)
+			}
+		}
 		if site.PHPVersion != "" {
+			j.Step("Remove PHP-FPM pool")
 			if err := call("php.pool_remove", poolRemoveParams(site, site.PHPVersion)); err != nil {
 				return fail(err)
 			}
@@ -602,6 +654,9 @@ func (s *Service) refreshShellFlag(ctx context.Context, site *store.Site) bool {
 func (s *Service) SetPHPShell(ctx context.Context, actor agent.Actor, site store.Site, block bool) error {
 	if site.BlockPHPShell == block {
 		return nil
+	}
+	if err := requirePHP(site); err != nil {
+		return err
 	}
 	if !site.LayteConfigs() || site.PHPVersion == "" {
 		return conflict("site_unmanaged", "%s's PHP pool isn't managed by Layte Panel", site.Domain)

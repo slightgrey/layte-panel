@@ -1,0 +1,40 @@
+# Managed by Layte Panel — do not edit by hand (site: example.com)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com www.example.com;
+
+    root /home/examplecom/example.com/public;
+    index index.html index.htm;
+
+    access_log /home/examplecom/example.com/logs/access.log;
+    error_log  /home/examplecom/example.com/logs/error.log;
+
+    # Never serve dotfiles (.git, .env, .htaccess), except ACME challenges.
+    location ~ /\.(?!well-known/) {
+        deny all;
+    }
+    # Nothing runs PHP here: never show its source.
+    location ~* \.php$ {
+        deny all;
+    }
+
+    # Redirects (set on the site's Redirects tab).
+    include /etc/nginx/layte-redirects/example.com.conf;
+
+    error_page 404 /404.html;
+    location / {
+        try_files $uri $uri.html $uri/ =404;
+    }
+
+    # Browsers ask again for the page itself, so a new build shows at once.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location ~* \.(?:css|m?js|jpe?g|png|gif|ico|svg|webp|avif|woff2?)$ {
+        expires 30d;
+        access_log off;
+        try_files $uri =404;
+    }
+}

@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/slightgrey/layte-panel/internal/pagecache"
 	"github.com/slightgrey/layte-panel/internal/phpini"
 	"github.com/slightgrey/layte-panel/internal/redirects"
+	"github.com/slightgrey/layte-panel/internal/templates"
 )
 
 type Site struct {
@@ -28,8 +30,10 @@ type Site struct {
 	// (rendered from its templates, keeping the site's own web root).
 	NginxManaged bool `json:"nginx_managed"`
 	WordPress    bool `json:"wordpress"`
-	// Kind is what runs the site: php (WordPress too) or laravel.
-	Kind      string `json:"kind"`
+	// Kind is what runs the site: php (WordPress too), laravel, static or node.
+	Kind string `json:"kind"`
+	// App is how a static or Node.js site runs (empty for PHP sites).
+	App       App    `json:"app"`
 	SSL       bool   `json:"ssl"`
 	DBName    string `json:"db_name"`
 	DBUser    string `json:"db_user"`
@@ -61,15 +65,15 @@ type Site struct {
 }
 
 const siteCols = `id, domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl,
-	db_name, db_user, status, nginx_conf, fpm_pool, cert_path, adopted, php_settings_json, page_cache_json, nginx_managed, redirects_json, sftp_json, object_cache_json, parent_site_id, block_php_shell, own_fpm, kind, created_at, updated_at`
+	db_name, db_user, status, nginx_conf, fpm_pool, cert_path, adopted, php_settings_json, page_cache_json, nginx_managed, redirects_json, sftp_json, object_cache_json, parent_site_id, block_php_shell, own_fpm, kind, app_json, app_port, created_at, updated_at`
 
 func scanSite(row interface{ Scan(...any) error }) (Site, error) {
 	var s Site
-	var aliases, php, cache, redirs, sftp, ocache string
+	var aliases, php, cache, redirs, sftp, ocache, app string
 	var created, updated int64
-	var parent sql.NullInt64
+	var parent, port sql.NullInt64
 	err := row.Scan(&s.ID, &s.Domain, &aliases, &s.SystemUser, &s.RootPath, &s.PHPVersion, &s.Managed, &s.Source,
-		&s.WordPress, &s.SSL, &s.DBName, &s.DBUser, &s.Status, &s.NginxConf, &s.FPMPool, &s.CertPath, &s.Adopted, &php, &cache, &s.NginxManaged, &redirs, &sftp, &ocache, &parent, &s.BlockPHPShell, &s.OwnFPM, &s.Kind, &created, &updated)
+		&s.WordPress, &s.SSL, &s.DBName, &s.DBUser, &s.Status, &s.NginxConf, &s.FPMPool, &s.CertPath, &s.Adopted, &php, &cache, &s.NginxManaged, &redirs, &sftp, &ocache, &parent, &s.BlockPHPShell, &s.OwnFPM, &s.Kind, &app, &port, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Site{}, ErrNotFound
 	}
@@ -86,6 +90,8 @@ func scanSite(row interface{ Scan(...any) error }) (Site, error) {
 	}
 	json.Unmarshal([]byte(sftp), &s.SFTP)
 	json.Unmarshal([]byte(ocache), &s.ObjectCache)
+	json.Unmarshal([]byte(app), &s.App)
+	s.App.Port = int(port.Int64)
 	if s.SFTP.Keys == nil {
 		s.SFTP.Keys = []SFTPKey{}
 	}
@@ -98,6 +104,24 @@ func scanSite(row interface{ Scan(...any) error }) (Site, error) {
 // pool from its templates: sites it created, and adopted sites it took over.
 // PHP switching, PHP settings, the page cache and Layte certificates need it.
 func (s Site) LayteConfigs() bool { return s.Managed || (s.Adopted && s.NginxManaged) }
+
+// UsesPHP reports whether PHP runs the site (static and Node.js sites have none).
+func (s Site) UsesPHP() bool { return templates.UsesPHP(s.Kind) }
+
+// App is how a static or Node.js site runs.
+type App struct {
+	// SPA (static sites): unknown addresses open index.html.
+	SPA bool `json:"spa,omitempty"`
+	// Node is the Node.js line the app runs on, like "24".
+	Node string `json:"node,omitempty"`
+	// Start is what starts the app: a package.json script ("start") or a
+	// file ("server.js").
+	Start string `json:"start,omitempty"`
+	// MemoryMB is the app's own RAM limit.
+	MemoryMB int `json:"memory_mb,omitempty"`
+	// Port the app listens on (127.0.0.1), kept in its own unique column.
+	Port int `json:"port,omitempty"`
+}
 
 func phpSettingsJSON(p phpini.Settings) string { return toJSON(p) }
 
@@ -147,10 +171,10 @@ func aliasesJSON(a []string) string {
 func (s *Store) CreateSite(ctx context.Context, x Site) (int64, error) {
 	now := time.Now().Unix()
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO sites
-		(domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl, db_name, db_user, status, nginx_conf, fpm_pool, cert_path, php_settings_json, page_cache_json, parent_site_id, block_php_shell, own_fpm, kind, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl, db_name, db_user, status, nginx_conf, fpm_pool, cert_path, php_settings_json, page_cache_json, parent_site_id, block_php_shell, own_fpm, kind, app_json, app_port, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Domain, aliasesJSON(x.Aliases), x.SystemUser, x.RootPath, x.PHPVersion, x.Managed, x.Source, x.WordPress, x.SSL,
-		x.DBName, x.DBUser, x.Status, x.NginxConf, x.FPMPool, x.CertPath, phpSettingsJSON(x.PHPSettings), toJSON(x.PageCache), nullID(x.ParentSiteID), x.BlockPHPShell, x.OwnFPM, cmp.Or(x.Kind, "php"), now, now)
+		x.DBName, x.DBUser, x.Status, x.NginxConf, x.FPMPool, x.CertPath, phpSettingsJSON(x.PHPSettings), toJSON(x.PageCache), nullID(x.ParentSiteID), x.BlockPHPShell, x.OwnFPM, cmp.Or(x.Kind, "php"), toJSON(x.App), nullID(int64(x.App.Port)), now, now)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return 0, fmt.Errorf("site %s: %w", x.Domain, ErrExists)
@@ -245,6 +269,39 @@ func (s *Store) SetBlockPHPShell(ctx context.Context, id int64, block bool) erro
 func (s *Store) SetOwnFPM(ctx context.Context, id int64, own bool, poolPath string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE sites SET own_fpm=?, fpm_pool=?, updated_at=? WHERE id=?`, own, poolPath, time.Now().Unix(), id)
 	return err
+}
+
+// SetSiteApp saves how the site's app runs. Its port never changes.
+func (s *Store) SetSiteApp(ctx context.Context, id int64, app App) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE sites SET app_json=?, updated_at=? WHERE id=?`, toJSON(app), time.Now().Unix(), id)
+	return err
+}
+
+// FreeAppPort is the first port in the range that no site has and that
+// isn't in used (ports other programs on the server listen on).
+func (s *Store) FreeAppPort(ctx context.Context, used []int) (int, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT app_port FROM sites WHERE app_port IS NOT NULL`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	taken := slices.Clone(used)
+	for rows.Next() {
+		var p int
+		if err := rows.Scan(&p); err != nil {
+			return 0, err
+		}
+		taken = append(taken, p)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for p := templates.MinAppPort; p <= templates.MaxAppPort; p++ {
+		if !slices.Contains(taken, p) {
+			return p, nil
+		}
+	}
+	return 0, errors.New("no free port for another Node.js app")
 }
 
 // SitesUsingUser counts the sites that run as the Linux user.

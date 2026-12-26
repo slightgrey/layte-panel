@@ -11,6 +11,7 @@ import { SecurityPage } from "./pages/Security";
 import { SiteFilesPage } from "./pages/SiteFiles";
 import { LogsPage } from "./pages/Logs";
 import { NewSitePage } from "./pages/NewSite";
+import { SiteAppPage } from "./pages/SiteApp";
 import { SiteCronPage } from "./pages/SiteCron";
 import { SiteDatabasePage } from "./pages/SiteDatabase";
 import { SiteDetailPage } from "./pages/SiteDetail";
@@ -63,6 +64,7 @@ export function App() {
             <Route path="updates" element={<UpdatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
+          <Route path="sites/:id/app" element={<SiteAppPage />} />
           <Route path="sites/:id/ssl" element={<SiteSSLPage />} />
           <Route path="sites/:id/database" element={<SiteDatabasePage />} />
           <Route path="sites/:id/cron" element={<SiteCronPage />} />
