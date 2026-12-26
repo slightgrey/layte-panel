@@ -16,6 +16,7 @@ func (a storeAuditor) Audit(ctx context.Context, e agent.AuditEntry) error {
 		Time:     e.Time,
 		UserID:   e.Actor.UserID,
 		Username: e.Actor.Username,
+		Admin:    e.Actor.Admin,
 		Action:   e.Action,
 		ArgsJSON: e.ArgsJSON,
 		OK:       e.OK,

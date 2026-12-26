@@ -1,12 +1,14 @@
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, LogIn, Search } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { Account, SetupLink } from "@/api/types";
+import { useLoginAs } from "@/api/auth";
 import { useUsers } from "@/api/users";
 import { AccountRow, SetupLinkPanel, UsageRowsLive } from "@/components/PanelLoginCard";
 import { QuotaCard } from "@/components/QuotaCard";
 import { Spinner } from "@/components/Spinner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -63,6 +65,7 @@ export function UsersPage() {
                       <TableHead>Login</TableHead>
                       <TableHead>2FA</TableHead>
                       <TableHead className="text-right">Subdomains</TableHead>
+                      <TableHead className="w-0" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -98,6 +101,7 @@ export function UsersPage() {
 /** One site login; ▸ opens its limits, actions and usage (usage loads only then). */
 function AccountTableRow({ a, open, onToggle, onLink }: { a: Account; open: boolean; onToggle: () => void; onLink: (l: SetupLink) => void }) {
   const Chevron = open ? ChevronDown : ChevronRight;
+  const loginAs = useLoginAs();
   const linkLive = a.setup_expires ? new Date(a.setup_expires) > new Date() : false;
   return (
     <Fragment>
@@ -141,10 +145,25 @@ function AccountTableRow({ a, open, onToggle, onLink }: { a: Account; open: bool
         <TableCell className="text-right tabular-nums">
           {a.subdomains} / {a.max_subdomains}
         </TableCell>
+        <TableCell className="text-right">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loginAs.isPending || loginAs.isSuccess}
+            title={loginAs.error?.message ?? `See the panel exactly as ${a.username} does`}
+            aria-label={`Login as ${a.username}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              loginAs.mutate(a.id);
+            }}
+          >
+            <LogIn /> {loginAs.error ? "Failed" : "Login as"}
+          </Button>
+        </TableCell>
       </TableRow>
       {open && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={5} className="bg-muted/30">
+          <TableCell colSpan={6} className="bg-muted/30">
             <div className="flex flex-col gap-4 py-2">
               <AccountRow account={a} onLink={onLink} />
               <UsageRowsLive userId={a.id} />

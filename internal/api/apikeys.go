@@ -192,7 +192,7 @@ func (s *server) handleRevokeKey(w http.ResponseWriter, r *http.Request) {
 func (s *server) auditPanel(r *http.Request, action string, args map[string]any) {
 	si, _ := sessionFrom(r.Context())
 	if err := s.Store.InsertAudit(r.Context(), store.AuditRow{
-		Time: s.Now(), UserID: si.User.ID, Username: si.User.Username, Action: action, ArgsJSON: store.ToJSON(args), OK: true,
+		Time: s.Now(), UserID: si.User.ID, Username: si.User.Username, Admin: si.adminName(), Action: action, ArgsJSON: store.ToJSON(args), OK: true,
 	}); err != nil {
 		s.Log.Error("audit", "action", action, "err", err)
 	}

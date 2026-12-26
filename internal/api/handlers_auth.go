@@ -219,7 +219,17 @@ func (s *server) handleLogout(w http.ResponseWriter, r *http.Request) {
 // GET /api/v1/auth/me — the current user plus the CSRF token for later requests.
 func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 	si, _ := sessionFrom(r.Context())
-	writeJSON(w, http.StatusOK, map[string]any{"user": toUserJSON(si.User), "csrf_token": si.Session.CSRFToken})
+	writeJSON(w, http.StatusOK, meJSON(si, si.Session.CSRFToken))
+}
+
+// meJSON describes who the session acts as; acting_admin is the admin
+// viewing as that user, if any.
+func meJSON(si sessionInfo, csrf string) map[string]any {
+	out := map[string]any{"user": toUserJSON(si.User), "csrf_token": csrf}
+	if si.Admin != nil {
+		out["acting_admin"] = si.Admin.Username
+	}
+	return out
 }
 
 // recordFailure counts a failed password or TOTP attempt and reports whether

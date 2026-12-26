@@ -30,8 +30,7 @@ var dashboardSections = map[string]string{
 
 // GET /api/v1/dashboard
 func (s *server) handleDashboard(w http.ResponseWriter, r *http.Request) {
-	si, _ := sessionFrom(r.Context())
-	actor := agent.Actor{UserID: si.User.ID, Username: si.User.Username}
+	actor := actorOf(r)
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()

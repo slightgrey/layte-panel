@@ -1,6 +1,7 @@
 import { Check, KeyRound, LogOut, Monitor, ShieldCheck, UserRound } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useAccount, useChangePassword, useConfirm2FAChange, useSignOutSessions, useStart2FAChange, useUpdateAccount } from "@/api/account";
+import { useMe } from "@/api/auth";
 import type { AccountResponse, AccountSession, TOTPSetupResponse } from "@/api/types";
 import { Spinner } from "@/components/Spinner";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
 import { FormError } from "./AuthShell";
 import { QRImage } from "./TwoFactorSetup";
 
@@ -16,6 +18,7 @@ const MIN_PASSWORD = 12; // auth.MinPasswordLen
 /** Your own account: profile, password, two-factor login and signed-in sessions. */
 export function AccountPage() {
   const account = useAccount();
+  const viewing = Boolean(useMe().data?.acting_admin);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
@@ -28,10 +31,18 @@ export function AccountPage() {
         <p className="text-sm text-destructive">{account.error.message}</p>
       ) : (
         <>
-          <ProfileCard a={account.data} />
-          <PasswordCard />
-          <TwoFactorCard a={account.data} />
-          <SessionsCard sessions={account.data.sessions} />
+          {viewing && (
+            <Notice>
+              These are {account.data.username}'s own settings, so only they can change them. To help with a lost password or phone, switch back and use the
+              Users page.
+            </Notice>
+          )}
+          <fieldset disabled={viewing} className="flex min-w-0 flex-col gap-6">
+            <ProfileCard a={account.data} />
+            <PasswordCard />
+            <TwoFactorCard a={account.data} />
+            <SessionsCard sessions={account.data.sessions} />
+          </fieldset>
         </>
       )}
     </div>

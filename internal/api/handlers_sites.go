@@ -16,7 +16,7 @@ func actorOf(r *http.Request) agent.Actor {
 		return agent.Actor{Username: "api:" + k.Name}
 	}
 	si, _ := sessionFrom(r.Context())
-	return agent.Actor{UserID: si.User.ID, Username: si.User.Username}
+	return agent.Actor{UserID: si.User.ID, Username: si.User.Username, Admin: si.adminName()}
 }
 
 // loadSite reads the {id} path value and the site; it writes the error response itself.
