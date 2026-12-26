@@ -267,6 +267,24 @@ async function main() {
   console.log("  saved docs/screenshots/users.png");
   await shot("sites", "/sites", "blog.demo.example.com"); // again, now with the subdomain under its site
 
+  // The App tab of a Laravel site, after a deploy from Git.
+  const shop = await job(await call("POST", "/api/v1/sites", { domain: "shop.example.com", kind: "laravel", php_version: "8.3", create_db: true }));
+  await job(await call("POST", `/api/v1/sites/${shop.site_id}/ssl`, { email: "owner@example.com" }));
+  page.on("dialog", (d) => d.accept()); // "Deploy …?"
+  await page.goto(`/sites/${shop.site_id}/app`);
+  await page.fill("#repo", "git@github.com:you/shop.git");
+  await page.fill("#branch", "main");
+  await page.getByRole("button", { name: "Create the key" }).click();
+  await page.getByText(/ssh-ed25519/).waitFor();
+  await page.getByRole("button", { name: "Save repository" }).click();
+  await page.getByRole("button", { name: "Deploy", exact: true }).click();
+  await page.getByText(/Live: /).waitFor({ timeout: 60000 });
+  await page.reload(); // drops the "done" notification
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await page.setViewportSize({ width: 1440, height: 1110 }); // down to the end of the deploy card
+  await shot("laravel-app", `/sites/${shop.site_id}/app`, "Live: ");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.evaluate(() => localStorage.setItem("layte-theme", "dark"));
   await page.emulateMedia({ colorScheme: "dark" });
   await shot("dashboard-dark", "/", "Services");
