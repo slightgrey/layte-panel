@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { type AppOp, useAppStatus, useControlApp, useInstallApp, useNodeVersions, useSetApp, useSetAppVariables } from "@/api/app";
 import type { AppStatus, Site } from "@/api/types";
+import { BuildRamCheck, buildRam, confirmBuild } from "@/components/BuildRamCheck";
 import { DeployCard } from "@/components/DeployCard";
 import { JobButtonLabel, useJobFeedback } from "@/components/JobFeedback";
 import { presetVariables, ShopifyGuide } from "@/components/ShopifyGuide";
@@ -116,7 +117,7 @@ function NodeApp({ site }: { site: Site }) {
       <StatusCard site={site} status={status.data} />
       {site.app.preset && <ShopifyGuide site={site} />}
       <DeployCard site={site} status={status.data} />
-      <CodeCard site={site} />
+      <CodeCard site={site} status={status.data} />
       <SettingsCard key={`${site.app.node} ${site.app.start} ${site.app.memory_mb}`} site={site} />
       <VariablesCard site={site} names={status.data.variables} />
     </>
@@ -207,7 +208,8 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function CodeCard({ site }: { site: Site }) {
+function CodeCard({ site, status }: { site: Site; status: AppStatus }) {
+  const ram = buildRam(status)!;
   const install = useInstallApp(site.id);
   const job = useJobFeedback(`app-install-${site.id}`, "Installing the packages");
   const [build, setBuild] = useState(false);
@@ -229,13 +231,14 @@ function CodeCard({ site }: { site: Site }) {
         )}
         <Checkbox
           label="Also run the build script"
-          description="For Next.js, Nuxt, TypeScript and others that need npm run build. It can take a few minutes and a lot of RAM; on a small server, build on your computer and upload the result."
+          description="For Next.js, Nuxt, TypeScript and others that need npm run build. It can take a few minutes and a lot of RAM."
           checked={build}
           onChange={(e) => setBuild(e.target.checked)}
         />
+        {build && <BuildRamCheck ram={ram} />}
         <FormError message={install.error?.message} />
         <div>
-          <Button size="sm" disabled={install.isPending || job.working} onClick={() => install.mutate(build, { onSuccess: job.start })}>
+          <Button size="sm" disabled={install.isPending || job.working} onClick={() => (!build || confirmBuild(ram)) && install.mutate(build, { onSuccess: job.start })}>
             <JobButtonLabel state={job.state}>
               <Hammer /> {build ? "Install packages, build and restart" : "Install packages and restart"}
             </JobButtonLabel>

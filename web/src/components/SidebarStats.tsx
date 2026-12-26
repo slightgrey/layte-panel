@@ -1,17 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { api } from "@/api/client";
-import type { SystemInfo } from "@/api/types";
+import { useSystemInfo } from "@/api/system";
 import { formatBytes } from "@/lib/format";
 import { Meter, RefreshButton, Refreshing, UsagePanel } from "./UsageCard";
 
 const box = "mx-3 mb-2 rounded-[12px] px-3 py-2.5 shadow-inset";
-
-/** GET /system/info (admins): the server's CPU, memory and disks, every 30 s. */
-function useSystemInfo() {
-  return useQuery({ queryKey: ["system", "info"], queryFn: () => api<SystemInfo>("GET", "/system/info"), refetchInterval: 30_000 });
-}
 
 /** Sidebar, admins: how busy the whole server is. */
 export function ServerStats() {

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
-import type { DiskBreakdown, ProcessesResult } from "./types";
+import type { DiskBreakdown, ProcessesResult, SystemInfo } from "./types";
 
 /** GET /system/processes: CPU and memory per process and group. Refreshed every 5 s while open. */
 export function useProcesses() {
@@ -25,4 +25,9 @@ export function useDiskBreakdown(path: string, mode: "" | "files", enabled = tru
     refetchOnWindowFocus: false,
     retry: false,
   });
+}
+
+/** GET /system/info (admins): the server's CPU, memory and disks, every 30 s. */
+export function useSystemInfo(enabled = true) {
+  return useQuery({ queryKey: ["system", "info"], queryFn: () => api<SystemInfo>("GET", "/system/info"), refetchInterval: 30_000, enabled });
 }

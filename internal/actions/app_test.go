@@ -311,6 +311,12 @@ func TestAppPackages(t *testing.T) {
 		t.Errorf("out of memory: %+v %v", out, err)
 	}
 
+	// A full server: say so, and still try with the smallest limit.
+	d.FS.WriteFileAtomic("/proc/meminfo", []byte("MemTotal: 1014256 kB\nMemAvailable: 204800 kB\n"), 0o644)
+	if spare, limit := d.spareMemoryMB(), d.buildMemoryMB(); spare != 200-buildReserveMB || limit != minBuildMB {
+		t.Errorf("spare %d MB, limit %d MB", spare, limit)
+	}
+
 	buildMu.Lock()
 	_, err = d.appPackages(ctx, agent.Actor{}, pp)
 	buildMu.Unlock()

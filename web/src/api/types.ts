@@ -217,6 +217,11 @@ export interface AppStatus {
   deploy_key?: string;
   /** RAM a build could use now. */
   build_memory_mb: number;
+  /** The server's RAM; 0 for site logins. */
+  total_memory_mb: number;
+  free_memory_mb: number;
+  /** The RAM limit of the site's login, if it has one. */
+  plan_memory_mb?: number;
 }
 
 export interface NodeVersion {

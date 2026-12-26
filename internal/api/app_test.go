@@ -129,6 +129,9 @@ func TestNodeSite(t *testing.T) {
 		t.Errorf("vhost:\n%s", v)
 	}
 	_, st := c.do("GET", site+"/app", nil)
+	if st["build_memory_mb"] != float64(1175-128) || st["plan_memory_mb"] != nil {
+		t.Errorf("RAM for a build: %v", st)
+	}
 	if st["state"] != "active" || st["enabled"] != true || st["node_version"] != "22.24.0" || st["http_status"] != 200.0 {
 		t.Errorf("status: %v", st)
 	}
@@ -310,6 +313,16 @@ func TestNodeSiteOfSiteLogin(t *testing.T) {
 	}
 	if job := runJob(t, c, "POST", fmt.Sprintf("/api/v1/sites/%d/app/restart", app), nil); job["status"] != "succeeded" {
 		t.Error(job)
+	}
+	// RAM for a build: the login gets its plan's, the admin also sees the server's.
+	_, ls := c.do("GET", fmt.Sprintf("/api/v1/sites/%d/app", app), nil)
+	_, as := admin.do("GET", fmt.Sprintf("/api/v1/sites/%d/app", app), nil)
+	used := int(ls["memory_bytes"].(float64)) >> 20
+	if ls["total_memory_mb"] != 0.0 || ls["free_memory_mb"] != 0.0 || ls["plan_memory_mb"] != 512.0 || ls["build_memory_mb"] != float64(512-used) {
+		t.Errorf("RAM as the login: %v", ls)
+	}
+	if as["total_memory_mb"] != 1967.0 || as["free_memory_mb"] != 1175.0 || as["build_memory_mb"] != ls["build_memory_mb"] {
+		t.Errorf("RAM as the admin: %v", as)
 	}
 
 	user := u["user"].(map[string]any)["id"]

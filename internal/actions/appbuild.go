@@ -49,16 +49,27 @@ type build struct {
 	setup   string // a package.json script to run last ("" = none)
 }
 
-// buildMemoryMB: what the server can spare now.
-func (d Deps) buildMemoryMB() int {
-	avail := 1024
+// serverMemoryMB is the server's RAM: in all, and what programs could still get.
+func (d Deps) serverMemoryMB() (total, free int) {
 	if b, err := d.FS.ReadFile("/proc/meminfo"); err == nil {
-		if n := parseMeminfoKB(string(b))["MemAvailable"]; n > 0 {
-			avail = int(n >> 20)
-		}
+		m := parseMeminfoKB(string(b))
+		return int(m["MemTotal"] >> 20), int(m["MemAvailable"] >> 20)
 	}
-	return min(max(avail-buildReserveMB, minBuildMB), maxBuildMB)
+	return 0, 0
 }
+
+// spareMemoryMB is what the server can really spare for a build now.
+func (d Deps) spareMemoryMB() int {
+	_, free := d.serverMemoryMB()
+	if free == 0 {
+		free = 1024 // unknown
+	}
+	return min(max(free-buildReserveMB, 0), maxBuildMB)
+}
+
+// buildMemoryMB is the RAM limit of a build started now. Below minBuildMB
+// nothing would work, so a build gets that much and may fail.
+func (d Deps) buildMemoryMB() int { return max(d.spareMemoryMB(), minBuildMB) }
 
 // runBuild runs node with args in the project's folder.
 func (d Deps) runBuild(ctx context.Context, b build, env []string, args ...string) (AppResult, error) {

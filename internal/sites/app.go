@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -163,8 +164,17 @@ func (s *Service) AppStatus(ctx context.Context, actor agent.Actor, site store.S
 	if site.UsesPHP() {
 		return st, badRequest("%s is not a static or Node.js site", site.Domain)
 	}
-	err := s.Agent.Call(ctx, "app.status", actor, appStatusParams(site), &st)
-	return st, err
+	if err := s.Agent.Call(ctx, "app.status", actor, appStatusParams(site), &st); err != nil {
+		return st, err
+	}
+	if site.OwnFPM { // builds run inside the login's limits
+		u, err := s.Store.UserBySite(ctx, cmp.Or(site.ParentSiteID, site.ID))
+		if err == nil && u.Limits.MemoryMB > 0 {
+			st.PlanMemoryMB = u.Limits.MemoryMB
+			st.BuildMemoryMB = min(st.BuildMemoryMB, max(u.Limits.MemoryMB-int(st.MemoryBytes>>20), 0))
+		}
+	}
+	return st, nil
 }
 
 func (s *Service) startAppJob(ctx context.Context, kind string, actor agent.Actor, site store.Site, fn jobs.Func) (string, error) {

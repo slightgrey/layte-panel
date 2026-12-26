@@ -3,19 +3,15 @@ import { type FormEvent, useState } from "react";
 import { useDeploy, useDeployKey, useRollBack, useSetAppSource } from "@/api/app";
 import type { AppStatus, Deployed, Site } from "@/api/types";
 import { FormError } from "@/pages/AuthShell";
+import { BuildRamCheck, buildRam, confirmBuild } from "./BuildRamCheck";
 import { CopyButton } from "./CopyButton";
 import { JobButtonLabel, useJobFeedback } from "./JobFeedback";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Field } from "./ui/field";
 import { Input } from "./ui/input";
-import { Notice } from "./ui/notice";
 
 const mono = "font-mono text-xs";
-
-/** Below this, builds of bigger frameworks (Next.js, Nuxt) usually run out of RAM. */
-const lowBuildMemory = 700;
-const tinyBuildMemory = 400;
 
 function describe(v: Deployed) {
   const when = v.at ? `, ${new Date(v.at * 1000).toLocaleString()}` : "";
@@ -36,6 +32,7 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k].trim() !== saved[k]);
   const busy = save.isPending || deploy.isPending || rollBack.isPending || deployJob.working || rollBackJob.working || site.status !== "active";
+  const ram = buildRam(status);
   const ssh = form.repo.trim().startsWith("git@");
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -61,7 +58,7 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
               </JobButtonLabel>
             </Button>
           )}
-          <Button size="sm" disabled={busy || dirty || !saved.repo} onClick={() => deploy.mutate(undefined, { onSuccess: deployJob.start })}>
+          <Button size="sm" disabled={busy || dirty || !saved.repo} onClick={() => confirmBuild(ram) && deploy.mutate(undefined, { onSuccess: deployJob.start })}>
             <JobButtonLabel state={deployJob.state}>
               <Rocket /> Deploy
             </JobButtonLabel>
@@ -78,15 +75,7 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
             "Layte fetches the repository, installs its packages, runs its build script and puts the result live. If a step fails, the site stays as it is."
           )}
         </p>
-        {saved.repo && status && status.build_memory_mb < lowBuildMemory && (
-          <Notice tone="warning">
-            A build can use about {status.build_memory_mb} MB of RAM now.{" "}
-            {status.build_memory_mb < tinyBuildMemory
-              ? "Most builds need more: installing the packages of a Vite project alone can take over 256 MB. Building on your computer and uploading the result is safer."
-              : "Small projects fit, but bigger ones (Next.js, Nuxt) may need more."}{" "}
-            If a build runs out, the site stays as it is.
-          </Notice>
-        )}
+        {ram && <BuildRamCheck ram={ram} />}
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Repository" htmlFor="repo" hint="https://… for a public one, git@… for a private one.">

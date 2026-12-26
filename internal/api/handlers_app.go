@@ -28,6 +28,10 @@ func (s *server) handleAppStatus(w http.ResponseWriter, r *http.Request) {
 		s.writeSiteError(w, "app status", err)
 		return
 	}
+	// Site logins see what a build may use, not the server's RAM.
+	if sc, err := s.scopeOf(r); err != nil || sc != nil {
+		st.TotalMemoryMB, st.FreeMemoryMB = 0, 0
+	}
 	writeJSON(w, http.StatusOK, st)
 }
 
