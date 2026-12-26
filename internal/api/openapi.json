@@ -42,6 +42,7 @@
           "managed": { "type": "boolean", "description": "true if created by Layte Panel; imported sites are read-only" },
           "source": { "type": "string", "enum": ["created", "imported"] },
           "wordpress": { "type": "boolean" },
+          "kind": { "type": "string", "enum": ["php", "laravel"], "description": "what runs the site (WordPress sites are php)" },
           "ssl": { "type": "boolean" },
           "db_name": { "type": "string" },
           "db_user": { "type": "string" },

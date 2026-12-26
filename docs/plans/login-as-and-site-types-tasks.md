@@ -26,23 +26,23 @@ Work from top to bottom. Tick a task only when its "done when" is true and `go t
 - [ ] **1.7 Ship.** Update `site-accounts.md` and `security.md` (`openapi.json` only covers API key routes, so it stays); then PR, release, live.
 
 ## PR 2: Site types and Laravel
-- [ ] **2.1 Database.** Migration `0023`: `sites.kind` and `sites.app_json`.
+- [x] **2.1 Database.** Migration `0023`: `sites.kind` (`app_json` moved to PR 3, where it is first used).
   - Done when: every existing site reads as `php`.
-- [ ] **2.2 Create request.** `kind`, with validation per type.
+- [x] **2.2 Create request.** `kind`, with validation per type.
   - Files: `internal/sites/sites.go`
   - Done when: API calls without `kind` work as before.
-- [ ] **2.3 New site page.** Type picker and details panel.
+- [x] **2.3 New site page.** Type picker and details panel.
   - Files: `web/src/pages/NewSite.tsx`
   - Done when: creating WordPress and PHP sites is unchanged, and the subdomain form has the picker too.
-- [ ] **2.4 Composer.** Download pinned by version and hash, like WP-CLI.
+- [x] **2.4 Composer.** Download pinned by version and hash, like WP-CLI.
   - Files: `internal/actions/laravel.go`
   - Done when: a file with the wrong hash is refused.
-- [ ] **2.5 Install action.** `laravel.install`: create the project, move it into place, write `.env`, run migrations.
+- [x] **2.5 Install action.** `laravel.install`: create the project, move it into place, write `.env`, run migrations.
   - Done when: no password shows in the process list, logs or audit log.
-- [ ] **2.6 Create flow.** PHP checks first, then install, then the scheduler cron job, with rollback.
+- [x] **2.6 Create flow.** PHP checks first, then install, then the scheduler cron job, with rollback.
   - Files: `internal/sites/sites.go`, `laravel.go`
   - Done when: a failure at any step leaves nothing behind.
-- [ ] **2.7 HTTPS.** `APP_URL` changes when SSL is turned on or off.
+- [x] **2.7 HTTPS.** `APP_URL` changes when SSL is turned on or off.
   - Files: `internal/sites/ssl.go`
   - Done when: links on the site use the right scheme both ways.
 - [ ] **2.8 Ship.** VM test, new `docs/site-types.md`; then PR, release, live.

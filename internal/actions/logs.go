@@ -21,6 +21,8 @@ var allowedLogs = []*regexp.Regexp{
 	regexp.MustCompile(`^/var/log/nginx/[A-Za-z0-9._-]+\.log$`),
 	regexp.MustCompile(`^/var/log/php[0-9]+\.[0-9]+-fpm\.log$`),
 	regexp.MustCompile(`^/home/[a-z][a-z0-9_-]{2,31}/[a-z0-9.-]+/logs/[A-Za-z0-9._-]+\.log$`),
+	// A Laravel site's own log (storage/logs/laravel.log).
+	regexp.MustCompile(`^/home/[a-z][a-z0-9_-]{2,31}/[a-z0-9.-]+/storage/logs/[A-Za-z0-9._-]+\.log$`),
 	// Adopted sites: their logs/ folder is in the user's home.
 	regexp.MustCompile(`^/home/[a-z][a-z0-9_-]{2,31}/logs/[A-Za-z0-9._-]+\.log$`),
 }
@@ -114,7 +116,9 @@ func (d Deps) logsSources(ctx context.Context, _ agent.Actor, _ agent.NoParams) 
 			if logDir != "" {
 				logs, _ := d.FS.Glob(logDir + "/*.log")
 				sort.Strings(logs)
-				for _, l := range logs {
+				app, _ := d.FS.Glob(path.Dir(logDir) + "/storage/logs/*.log") // Laravel
+				sort.Strings(app)
+				for _, l := range append(logs, app...) {
 					add(l, strings.TrimSuffix(path.Base(l), ".log"), site.Domain)
 				}
 			}

@@ -18,7 +18,7 @@ import (
 // siteConfig is what the agent needs to render a managed site's vhost and
 // pool. Every rewrite goes through here, so none of them drops a setting.
 func (s *Service) siteConfig(site store.Site, ssl bool) actions.SiteConfigParams {
-	c := actions.SiteConfigParams{Domain: site.Domain, Aliases: site.Aliases, Username: site.SystemUser, PHPVersion: site.PHPVersion,
+	c := actions.SiteConfigParams{Domain: site.Domain, Aliases: site.Aliases, Username: site.SystemUser, PHPVersion: site.PHPVersion, Kind: site.Kind,
 		SSL: ssl, PHP: site.PHPSettings, Cache: site.PageCache, BlockShell: site.BlockPHPShell, OwnFPM: site.OwnFPM}
 	if len(site.Redirects) > 0 {
 		c.Redirects = site.Redirects // kept on every vhost write
@@ -122,14 +122,7 @@ func (s *Service) enableHTTPS(ctx context.Context, j *jobs.Job, actor agent.Acto
 		return err
 	}
 
-	if site.WordPress && site.Adopted {
-		j.Log("Change the WordPress address to https://%s under Settings → General if it isn't already.", site.Domain)
-	} else if site.WordPress {
-		j.Step("Switch WordPress to https://")
-		if err := call("wp.set_url", actions.WPURLParams{Domain: site.Domain, Username: site.SystemUser, PHPVersion: site.PHPVersion, URL: "https://" + site.Domain}); err != nil {
-			j.Log("Warning: couldn't update the WordPress URL (%v). Change it under Settings → General.", err)
-		}
-	}
+	s.setAppURL(ctx, j, actor, *site, "https")
 	return nil
 }
 
@@ -200,14 +193,7 @@ func (s *Service) RemoveSSL(ctx context.Context, actor agent.Actor, site store.S
 		if err := s.Store.UpdateSite(context.WithoutCancel(ctx), site); err != nil {
 			return err
 		}
-		if site.WordPress && site.Adopted {
-			j.Log("Change the WordPress address to http://%s under Settings → General.", site.Domain)
-		} else if site.WordPress {
-			j.Step("Switch WordPress to http://")
-			if err := call("wp.set_url", actions.WPURLParams{Domain: site.Domain, Username: site.SystemUser, PHPVersion: site.PHPVersion, URL: "http://" + site.Domain}); err != nil {
-				j.Log("Warning: couldn't update the WordPress URL (%v).", err)
-			}
-		}
+		s.setAppURL(ctx, j, actor, site, "http")
 		j.Step("Revoke certificate " + templates.CertName(site.Domain))
 		if err := s.longCall(ctx, time.Minute, "ssl.revoke", actor, actions.DomainParams{Domain: site.Domain}, nil); err != nil {
 			j.Log("Warning: revoking failed (%v). The site already serves HTTP; the certificate will simply expire.", err)

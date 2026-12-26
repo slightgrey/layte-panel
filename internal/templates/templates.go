@@ -25,10 +25,12 @@ type Site struct {
 	Aliases    []string
 	User       string
 	PHPVersion string
-	SSL        bool   // serve HTTPS with the Let's Encrypt cert CertName()
-	WebUser    string // nginx's worker user, owns the FPM socket ("" = www-data)
-	PHP        phpini.Settings
-	Cache      pagecache.Settings // page cache (nginx FastCGI cache)
+	// Kind is what runs the site: "" or KindPHP, or KindLaravel.
+	Kind    string
+	SSL     bool   // serve HTTPS with the Let's Encrypt cert CertName()
+	WebUser string // nginx's worker user, owns the FPM socket ("" = www-data)
+	PHP     phpini.Settings
+	Cache   pagecache.Settings // page cache (nginx FastCGI cache)
 	// Redirects are exact-path redirects (validated by redirects.Clean).
 	Redirects []redirects.Redirect
 	// OwnCert is a certbot live folder to use instead of the Layte
@@ -47,6 +49,12 @@ type Site struct {
 	// PHP-FPM master (and resource limits); its pool and socket live there.
 	OwnFPM bool
 }
+
+// Site kinds (sites.kind in the database). WordPress is a KindPHP site.
+const (
+	KindPHP     = "php"
+	KindLaravel = "laravel"
+)
 
 // AccountPoolPath is a site login's pool, in its own PHP-FPM master.
 func AccountPoolPath(user, version, domain string) string {

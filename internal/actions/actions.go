@@ -16,12 +16,13 @@ import (
 // Deps are the host interfaces actions use. Real ones in production,
 // fakes in tests and `agent --dev`.
 type Deps struct {
-	Runner  system.Runner
-	FS      system.FS
-	Users   system.Users
-	WPCLI   WPCLI
-	FileOps FileOps
-	Now     func() time.Time
+	Runner   system.Runner
+	FS       system.FS
+	Users    system.Users
+	WPCLI    Tool
+	Composer Tool
+	FileOps  FileOps
+	Now      func() time.Time
 	// SiteCheck returns a site's HTTP status (nil = real request over
 	// loopback). Used by adoption to verify the site still works.
 	SiteCheck func(ctx context.Context, domain string, https bool) (int, error)
@@ -48,7 +49,8 @@ func HostDeps() (Deps, error) {
 		Runner:         system.ExecRunner{},
 		FS:             root,
 		Users:          system.HostUsers{},
-		WPCLI:          downloadWPCLI{fs: root, client: &http.Client{Timeout: 2 * time.Minute}},
+		WPCLI:          download{wpCLI, root, &http.Client{Timeout: 2 * time.Minute}},
+		Composer:       download{composer, root, &http.Client{Timeout: 2 * time.Minute}},
 		FileOps:        helperFileOps{bin: self, runner: system.ExecRunner{}},
 		Now:            time.Now,
 		WaitSocket:     waitUnixSocket,
@@ -92,6 +94,7 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("system.processes", true, 15*time.Second, d.systemProcesses),
 		agent.Def("system.disk_breakdown", true, 3*time.Minute, d.diskBreakdown),
 		agent.Def("wp.debug_get", true, 30*time.Second, d.wpDebugGet),
+		agent.Def("laravel.check", true, 15*time.Second, d.laravelCheck),
 		agent.Def("object_cache.status", true, 15*time.Second, d.objectCacheStatus),
 
 		// Mutating (audited).
@@ -118,6 +121,8 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("db.export", false, 30*time.Minute, d.dbExport),
 		agent.Def("db.import", false, 30*time.Minute, d.dbImport),
 		agent.Def("wp.install", false, 5*time.Minute, d.wpInstall),
+		agent.Def("laravel.install", false, 10*time.Minute, d.laravelInstall),
+		agent.Def("laravel.set_url", false, time.Minute, d.laravelSetURL),
 		agent.Def("wp.set_url", false, time.Minute, d.wpSetURL),
 		agent.Def("wp.login_token", false, time.Minute, d.wpLoginToken),
 		agent.Def("wp.debug_set", false, 2*time.Minute, d.wpDebugSet),

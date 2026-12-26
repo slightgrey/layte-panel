@@ -45,6 +45,16 @@ func (s *Store) SetCronEnabled(ctx context.Context, id int64, enabled bool) erro
 	return err
 }
 
+// ReplaceCronCommand changes a site's jobs that run exactly one command to
+// another one, and returns how many it changed.
+func (s *Store) ReplaceCronCommand(ctx context.Context, siteID int64, from, to string) (int64, error) {
+	res, err := s.DB.ExecContext(ctx, `UPDATE cron_jobs SET command=? WHERE site_id=? AND command=?`, to, siteID, from)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 func (s *Store) DeleteCronJob(ctx context.Context, id int64) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM cron_jobs WHERE id=?`, id)
 	return err

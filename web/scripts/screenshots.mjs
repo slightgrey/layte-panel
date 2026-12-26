@@ -202,8 +202,7 @@ async function main() {
   await page.locator("#php option").first().waitFor({ state: "attached", timeout: 30000 });
   await page.fill("#domain", "store.example.com");
   await page.fill("#aliases", "www.store.example.com");
-  const wp = page.getByLabel("Install WordPress");
-  if (!(await wp.isChecked())) await wp.check();
+  await page.getByRole("radio", { name: /^WordPress/ }).check({ force: true }); // the radio itself is visually hidden
   await page.fill("#title", "My Store");
   await page.fill("#admin_user", "owner");
   await page.fill("#admin_email", "owner@example.com");

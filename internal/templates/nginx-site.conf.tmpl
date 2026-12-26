@@ -111,6 +111,10 @@ server {
     location ~* \.(?:css|js|jpe?g|png|gif|ico|svg|webp|avif|woff2?)$ {
         expires 30d;
         access_log off;
+{{- if eq .Kind "laravel"}}
+        try_files $uri /index.php?$args; # packages serve some assets from routes
+{{- else}}
         try_files $uri =404;
+{{- end}}
     }
 }

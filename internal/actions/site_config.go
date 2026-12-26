@@ -24,6 +24,7 @@ type SiteConfigParams struct {
 	Username   string   `json:"username"`
 	PHPVersion string   `json:"php_version"`
 	SSL        bool     `json:"ssl,omitempty"`
+	Kind       string   `json:"kind,omitempty"` // templates.KindPHP ("" too) or KindLaravel
 	// PHP settings for the pool (and the vhost's upload size / timeout).
 	PHP phpini.Settings `json:"php,omitempty"`
 	// Page cache (nginx FastCGI cache) in the vhost.
@@ -78,6 +79,9 @@ func (p SiteConfigParams) Validate() error {
 	if err := validate.SiteUsername(p.Username); err != nil {
 		return err
 	}
+	if p.Kind != "" && p.Kind != templates.KindPHP && p.Kind != templates.KindLaravel {
+		return fmt.Errorf("unknown site kind %q", p.Kind)
+	}
 	if p.WebRoot != "" {
 		if err := (FSParams{Domain: p.Domain, Username: p.Username, WebRoot: p.WebRoot, Op: "stat", Path: "."}).validate(readOps); err != nil {
 			return err
@@ -107,7 +111,7 @@ func (p SiteConfigParams) Validate() error {
 }
 
 func (p SiteConfigParams) site() templates.Site {
-	return templates.Site{Domain: p.Domain, Aliases: p.Aliases, User: p.Username, PHPVersion: p.PHPVersion, SSL: p.SSL, PHP: p.PHP, Cache: p.Cache, WebRoot: p.WebRoot, OwnCert: p.OwnCert, Redirects: p.Redirects, BlockShell: p.BlockShell, OwnFPM: p.OwnFPM}
+	return templates.Site{Domain: p.Domain, Kind: p.Kind, Aliases: p.Aliases, User: p.Username, PHPVersion: p.PHPVersion, SSL: p.SSL, PHP: p.PHP, Cache: p.Cache, WebRoot: p.WebRoot, OwnCert: p.OwnCert, Redirects: p.Redirects, BlockShell: p.BlockShell, OwnFPM: p.OwnFPM}
 }
 
 // checkWebRoot: config writes for an adopted site need its vhost taken over.

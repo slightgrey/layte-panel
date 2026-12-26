@@ -7,10 +7,12 @@ import { useCertificates } from "@/api/ssl";
 import type { SetupLink } from "@/api/types";
 import { useCreateUser } from "@/api/users";
 import { defaultLimits, LimitsFields, limitsBody } from "@/components/PanelLoginCard";
+import { type SiteType, SiteTypePicker } from "@/components/SiteTypePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox, Field, Select } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
 import { FormError } from "./AuthShell";
 
 const domainRe = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/i;
@@ -20,6 +22,12 @@ function defaultUsername(domain: string) {
   let u = domain.toLowerCase().replace(/^www\./, "").replace(/[^a-z0-9]/g, "");
   if (!/^[a-z]/.test(u)) u = "site" + u;
   return u.slice(0, 24);
+}
+
+/** Laravel 13 needs PHP 8.3 (the server checks this too). */
+function runsLaravel(version: string) {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  return major > 8 || (major === 8 && minor >= 3);
 }
 
 const labelRe = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i;
@@ -42,7 +50,8 @@ export function NewSitePage() {
   const [username, setUsername] = useState("");
   const [phpVersion, setPhpVersion] = useState("");
   const [createDb, setCreateDb] = useState(true);
-  const [wordpress, setWordpress] = useState(true);
+  const [type, setType] = useState<SiteType>("wordpress");
+  const wordpress = type === "wordpress";
   const [title, setTitle] = useState("");
   const [adminUser, setAdminUser] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
@@ -58,11 +67,9 @@ export function NewSitePage() {
   const [loginLimits, setLoginLimits] = useState(defaultLimits);
   const createUser = useCreateUser();
 
-  // Default to the newest installed PHP.
-  useEffect(() => {
-    const v = php.data?.versions;
-    if (v?.length && !phpVersion) setPhpVersion(v[v.length - 1]!);
-  }, [php.data, phpVersion]);
+  // The installed PHP versions this type can run on; the newest by default.
+  const versions = (php.data?.versions ?? []).filter((v) => type !== "laravel" || runsLaravel(v));
+  const phpValue = versions.includes(phpVersion) ? phpVersion : (versions.at(-1) ?? "");
 
   const fullDomain = sub ? (label.trim() && parent.data ? `${label.trim().toLowerCase()}.${parent.data.domain}` : "") : domain.trim();
   const domainOk = sub ? label === "" || labelRe.test(label.trim()) : domain === "" || domainRe.test(domain.trim());
@@ -74,8 +81,9 @@ export function NewSitePage() {
         domain: fullDomain,
         aliases: sub ? [] : aliases.split(/[\s,]+/).filter(Boolean),
         username: sub ? undefined : username.trim() || undefined,
-        php_version: phpVersion,
-        create_db: createDb || wordpress,
+        kind: type === "laravel" ? "laravel" : "php",
+        php_version: phpValue,
+        create_db: createDb || type !== "php",
         wordpress: wordpress ? { title: title.trim() || fullDomain, admin_user: adminUser.trim(), admin_email: adminEmail.trim() } : undefined,
         parent_site_id: sub ? parentId : undefined,
         ssl: withSSL ? { email: sslEmail.trim() } : undefined,
@@ -104,12 +112,21 @@ export function NewSitePage() {
         <h1 className="text-2xl font-bold tracking-tight">{sub ? "Add subdomain" : "New site"}</h1>
         <p className="text-sm text-muted-foreground">
           {sub
-            ? `A separate site on a subdomain of ${parent.data?.domain ?? "your site"}, with its own folder, PHP and nginx config, plus a database and WordPress if you want them. Point the subdomain's DNS to this server.`
-            : "Creates a Linux user, a PHP-FPM pool and an nginx config, plus a database and WordPress if you want them."}
+            ? `A separate site on a subdomain of ${parent.data?.domain ?? "your site"}, with its own folder and nginx config. Point the subdomain's DNS to this server.`
+            : "Each site gets its own Linux user, folder and nginx config, apart from the other sites."}
         </p>
       </div>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Type</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SiteTypePicker value={type} onChange={setType} />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Site</CardTitle>
@@ -134,8 +151,8 @@ export function NewSitePage() {
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="PHP version" htmlFor="php">
-                <Select id="php" required value={phpVersion} onChange={(e) => setPhpVersion(e.target.value)} disabled={!php.data}>
-                  {php.data?.versions.map((v) => (
+                <Select id="php" required value={phpValue} onChange={(e) => setPhpVersion(e.target.value)} disabled={!php.data}>
+                  {versions.map((v) => (
                     <option key={v} value={v}>
                       PHP {v}
                     </option>
@@ -148,42 +165,50 @@ export function NewSitePage() {
                 </Field>
               )}
             </div>
+            {php.data && versions.length === 0 && (
+              <Notice tone="warning">
+                {type === "laravel" ? "Laravel needs PHP 8.3 or newer, and this server doesn't have it yet." : "No PHP version is installed on this server."}
+              </Notice>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Database & WordPress</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <Checkbox
-              label="Install WordPress"
-              description="Downloads the latest WordPress and runs the installer. Admin password is generated."
-              checked={wordpress}
-              onChange={(e) => setWordpress(e.target.checked)}
-            />
-            {wordpress && (
-              <div className="grid gap-4 border-l-2 pl-4 sm:grid-cols-2">
+        {wordpress && (
+          <Card>
+            <CardHeader>
+              <CardTitle>WordPress</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Site title" htmlFor="title">
-                  <Input id="title" placeholder={domain || "My site"} value={title} onChange={(e) => setTitle(e.target.value)} />
+                  <Input id="title" placeholder={fullDomain || "My site"} value={title} onChange={(e) => setTitle(e.target.value)} />
                 </Field>
                 <Field label="Admin username" htmlFor="admin_user">
                   <Input id="admin_user" required pattern="[a-z][a-z0-9_\-]{2,31}" title="3-32 lowercase letters, digits, _ or -" value={adminUser} onChange={(e) => setAdminUser(e.target.value)} />
                 </Field>
-                <Field label="Admin email" htmlFor="admin_email">
+                <Field label="Admin email" htmlFor="admin_email" hint="The admin password is generated and shown once.">
                   <Input id="admin_email" type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
                 </Field>
               </div>
-            )}
-            <Checkbox
-              label="Create a MySQL database"
-              description={wordpress ? "Required for WordPress." : "A database and user for this site; the password is shown once."}
-              checked={createDb || wordpress}
-              disabled={wordpress}
-              onChange={(e) => setCreateDb(e.target.checked)}
-            />
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
+
+        {type === "php" && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Database</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Checkbox
+                label="Create a MySQL database"
+                description="A database and user for this site; the password is shown once."
+                checked={createDb}
+                onChange={(e) => setCreateDb(e.target.checked)}
+              />
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
@@ -192,7 +217,7 @@ export function NewSitePage() {
           <CardContent className="flex flex-col gap-4">
             <Checkbox
               label="Issue a free SSL certificate (Let's Encrypt)"
-              description="Right after the site is created, and WordPress switches to https://. The domain's DNS must already point to this server; if it doesn't yet, the site still works over HTTP and you can add SSL later on its SSL tab."
+              description="Right after the site is created. The domain's DNS must already point to this server; if it doesn't yet, the site still works over HTTP and you can add SSL later on its SSL tab."
               checked={withSSL}
               onChange={(e) => setWithSSL(e.target.checked)}
             />
@@ -235,7 +260,7 @@ export function NewSitePage() {
           <Button type="button" variant="outline" onClick={() => navigate(sub && isAdmin ? `/sites/${parentId}` : "/sites")}>
             Cancel
           </Button>
-          <Button type="submit" disabled={create.isPending || createUser.isPending || !domainOk || !phpVersion || (sub && !fullDomain)}>
+          <Button type="submit" disabled={create.isPending || createUser.isPending || !domainOk || !phpValue || (sub && !fullDomain)}>
             {create.isPending ? "Starting…" : sub ? "Add subdomain" : "Create site"}
           </Button>
         </div>
