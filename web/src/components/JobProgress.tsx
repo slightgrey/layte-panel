@@ -76,6 +76,8 @@ const secretLabels: Record<string, string> = {
   wp_admin_url: "WordPress admin",
   wp_admin_user: "WordPress username",
   wp_admin_password: "WordPress password",
+  admin_email: "Email",
+  admin_password: "Password",
   api_key: "API key",
   login_url: "Panel address",
   login_username: "Panel username",

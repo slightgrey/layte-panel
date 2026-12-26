@@ -100,6 +100,8 @@ var siteAccountRoutes = map[string]string{
 	"POST /api/v1/sites/{id}/app/rollback":   "siteAuthed",
 	"POST /api/v1/sites/{id}/app/{op}":       "siteAuthed",
 	"POST /api/v1/sites/{id}/unpack":         "siteAuthed",
+	"GET /api/v1/sites/{id}/laravel-admin":   "siteAuthed",
+	"POST /api/v1/sites/{id}/laravel-admin":  "siteAuthed",
 
 	"GET /api/v1/sites":                           "readAccount",
 	"GET /api/v1/sites/{id}":                      "readSite",

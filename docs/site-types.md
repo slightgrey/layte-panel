@@ -33,6 +33,15 @@ Layte creates a new project with Composer, as the site's own user:
 /usr/bin/php8.3 artisan queue:work --stop-when-empty --max-time=55
 ```
 
+**Admin page:** Laravel has none, and no login either. [Filament](https://filamentphp.com/docs) is a free one:
+
+1. Add it to the project on your computer, and create its panel: `composer require filament/filament`, then `php artisan filament:install --panels`.
+2. Say in `app/Models/User.php` who may sign in: `canAccessPanel()`, from Filament's `FilamentUser` interface. On a live site nobody gets in without it.
+3. [Deploy the project from Git](#laravel-from-git). Filament needs PHP's `intl` extension (`sudo apt install php8.3-intl`, for your PHP version).
+4. On the site's **Overview** tab, under **Admin panel**, enter a name and an email address. Layte creates the user and shows the password once, with the address to sign in at. It also marks the email address as verified, and tells you if `canAccessPanel()` doesn't let that user in.
+
+If the project has several Filament panels, the user is made for the default one.
+
 **The file limits of PHP** (upload size, memory, time) are under PHP settings on the Overview tab, as for every PHP site.
 
 ### A Laravel project you already have

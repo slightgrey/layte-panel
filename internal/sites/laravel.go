@@ -11,6 +11,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/jobs"
 	"github.com/slightgrey/layte-panel/internal/store"
 	"github.com/slightgrey/layte-panel/internal/templates"
+	"github.com/slightgrey/layte-panel/internal/validate"
 )
 
 // checkLaravel refuses a PHP version that can't run Laravel, before anything
@@ -142,4 +143,63 @@ func (s *Service) switchLaravel(ctx context.Context, j *jobs.Job, actor agent.Ac
 		j.Log("The database already has a table the project wants to create. If its data isn't needed, use an empty database: create one on the Database tab and put its name, user and password in .env.")
 	}
 	return appFailure(j, res)
+}
+
+// LaravelAdmin says whether the site's project has an admin panel (Filament)
+// Layte can create users for.
+func (s *Service) LaravelAdmin(ctx context.Context, actor agent.Actor, site store.Site) (actions.LaravelAdmin, error) {
+	var out actions.LaravelAdmin
+	if err := s.requireApp(site, templates.KindLaravel); err != nil {
+		return out, err
+	}
+	err := s.Agent.Call(ctx, "laravel.admin", actor, laravelRef(site), &out)
+	return out, err
+}
+
+func laravelRef(site store.Site) actions.LaravelRef {
+	return actions.LaravelRef{AppRef: appRef(site), PHPVersion: site.PHPVersion}
+}
+
+// NewLaravelAdmin is a created admin user, with its password (shown once).
+type NewLaravelAdmin struct {
+	Email     string `json:"email"`
+	Allowed   bool   `json:"allowed"`
+	URL       string `json:"url"`
+	ModelFile string `json:"model_file"`
+	Password  string `json:"-"`
+}
+
+// CreateLaravelAdmin makes a user for the project's Filament panel.
+func (s *Service) CreateLaravelAdmin(ctx context.Context, actor agent.Actor, site store.Site, name, email string) (NewLaravelAdmin, error) {
+	var none NewLaravelAdmin
+	if err := s.requireApp(site, templates.KindLaravel); err != nil {
+		return none, err
+	}
+	name, email = strings.TrimSpace(name), strings.TrimSpace(email)
+	if validate.Title(name) != nil {
+		return none, badRequest("the name must be 1-100 characters")
+	}
+	if err := validate.Email(email); err != nil {
+		return none, badRequest("%v", err)
+	}
+	pw := randomPassword()
+	var res actions.AdminUser
+	if err := s.longCall(ctx, time.Minute, "laravel.admin_user", actor,
+		actions.LaravelAdminUserParams{LaravelRef: laravelRef(site), Name: name, Email: email, Password: pw}, &res); err != nil {
+		return none, err
+	}
+	switch res.Problem {
+	case "":
+		return NewLaravelAdmin{Email: email, Allowed: res.Allowed, URL: res.URL, ModelFile: res.ModelFile, Password: pw}, nil
+	case "no_filament":
+		return none, conflict("no_filament", "this project doesn't have Filament")
+	case "no_panel":
+		return none, conflict("no_panel", "Filament is there, but has no panel yet. On your computer, run php artisan filament:install --panels in the project, then deploy it")
+	case "no_access_rule":
+		return none, conflict("no_access_rule", "nobody could sign in yet: on a live site, Filament only lets people in if %s says who may. Add canAccessPanel() there, then deploy", res.ModelFile)
+	case "exists":
+		return none, conflict("user_exists", "a user with the email address %s already exists", email)
+	default:
+		return none, conflict("project_error", "the project couldn't create the user: %s", res.Message)
+	}
 }

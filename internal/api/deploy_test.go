@@ -170,6 +170,13 @@ func TestDeployLaravelSite(t *testing.T) {
 		return string(b)
 	}
 	dotenv, _ := deps.FS.ReadFile("/home/ltest/l.test/.env")
+	// The project Layte created has no admin panel; the repository's has.
+	if st, s := c.do("GET", site+"/laravel-admin", nil); st != 200 || s["filament"] != false {
+		t.Errorf("admin panel: %d %v", st, s)
+	}
+	if st, e := c.do("POST", site+"/laravel-admin", map[string]any{"name": "Bob", "email": "bob@example.com"}); st != 409 || errCode(e) != "no_filament" {
+		t.Errorf("admin user without a panel: %d %v", st, e)
+	}
 	if job := runJob(t, c, "POST", site+"/app/deploy", nil); job["status"] != "succeeded" {
 		t.Fatal(job)
 	}
@@ -177,6 +184,7 @@ func TestDeployLaravelSite(t *testing.T) {
 	if cur := app["current"].(map[string]any); !strings.Contains(index(), "Built from Git") || cur["commit"] == nil || cur["dir"] != nil || app["can_roll_back"] != true {
 		t.Errorf("live: %q %v", index(), app)
 	}
+	testLaravelAdminUser(t, env, c, site)
 	if after, _ := deps.FS.ReadFile("/home/ltest/l.test/.env"); string(after) != string(dotenv) || len(after) == 0 {
 		t.Errorf(".env changed:\n%s", after)
 	}
@@ -191,5 +199,38 @@ func TestDeployLaravelSite(t *testing.T) {
 	}
 	if exists(t, deps.FS, "/etc/layte/deploy/l.test") {
 		t.Error("the deploy key outlives the site")
+	}
+}
+
+// testLaravelAdminUser: the password is in the answer, and nowhere else.
+func testLaravelAdminUser(t *testing.T, env *testEnv, c *client, site string) {
+	t.Helper()
+	if st, s := c.do("GET", site+"/laravel-admin", nil); st != 200 || s["filament"] != true {
+		t.Errorf("admin panel: %d %v", st, s)
+	}
+	for name, req := range map[string]map[string]any{
+		"no name": {"name": " ", "email": "ann@example.com"}, "bad email": {"name": "Ann", "email": "ann"},
+	} {
+		if st, _ := c.do("POST", site+"/laravel-admin", req); st != 400 {
+			t.Errorf("%s: %d", name, st)
+		}
+	}
+	ann := map[string]any{"name": "Ann", "email": " ann@example.com "}
+	st, made := c.do("POST", site+"/laravel-admin", ann)
+	if st != 201 || made["allowed"] != true || made["url"] != "https://l.test/admin/login" {
+		t.Fatalf("admin user: %d %v", st, made)
+	}
+	secrets := made["secrets"].(map[string]any)
+	pw := secrets["admin_password"].(string)
+	if len(pw) < 24 || secrets["admin_email"] != "ann@example.com" {
+		t.Errorf("secrets: %v", secrets)
+	}
+	var logged, leaks int
+	env.st.DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(args_json LIKE '%'||?||'%'), 0) FROM audit_log WHERE action = 'laravel.admin_user' AND args_json LIKE '%ann@example.com%'`, pw).Scan(&logged, &leaks)
+	if logged != 1 || leaks != 0 {
+		t.Errorf("audit log: %d rows, %d with the password", logged, leaks)
+	}
+	if st, e := c.do("POST", site+"/laravel-admin", ann); st != 409 || errCode(e) != "user_exists" {
+		t.Errorf("the same user again: %d %v", st, e)
 	}
 }

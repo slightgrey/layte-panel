@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -251,6 +252,8 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 			return system.Result{Stdout: []byte("[PHP Modules]\nctype\ncurl\ndom\nfileinfo\nmbstring\nmysqli\nopenssl\nPDO\npdo_mysql\nsession\ntokenizer\nxml\nzip\n\n[Zend Modules]\n")}, nil
 		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && args[0] == composer.path:
 			return fakeComposer(root, c)
+		case strings.HasPrefix(c.Bin, "/usr/bin/php") && slices.Contains(args, filamentUserPHP):
+			return fakeFilament(root, c)
 		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && args[0] == "artisan":
 			return system.Result{}, nil
 		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && strings.HasSuffix(args[0], ".phar"):
@@ -320,6 +323,7 @@ func fakeDeploy(root system.FS, c system.Cmd) error {
 				write(dir+"/artisan", "#!/usr/bin/env php\n<?php // fake Laravel (dev mode)\n"),
 				write(dir+"/composer.json", "{}\n"),
 				write(dir+"/public/index.php", "<?php // Built from Git\n"),
+				write(dir+"/"+filamentDir+"/composer.json", "{}\n"),
 				write(dir+"/storage/logs/.gitkeep", "")); err != nil {
 				return err
 			}
@@ -335,6 +339,28 @@ func fakeDeploy(root system.FS, c system.Cmd) error {
 		return write(c.Dir+"/dist/index.html", "<!doctype html><title>Demo</title><h1>Built from Git</h1>\n")
 	}
 	return nil
+}
+
+// fakeFilament remembers the users it "creates", so a second one with the
+// same email is refused.
+func fakeFilament(root system.FS, c system.Cmd) (system.Result, error) {
+	var in struct{ Email string }
+	if err := json.Unmarshal(c.Stdin, &in); err != nil {
+		return system.Result{}, err
+	}
+	out := AdminUser{Allowed: true, URL: "https://" + path.Base(c.Dir) + "/admin/login", ModelFile: "app/Models/User.php"}
+	name := "/var/lib/layte-dev/filament/" + path.Base(c.Dir)
+	users, _ := root.ReadFile(name)
+	if strings.Contains(string(users), in.Email+"\n") {
+		out = AdminUser{Problem: "exists"}
+	}
+	root.MkdirAll(path.Dir(name), 0o755)
+	if err := root.WriteFileAtomic(name, append(users, in.Email+"\n"...), 0o644); err != nil {
+		return system.Result{}, err
+	}
+	b, _ := json.Marshal(out)
+	time.Sleep(300 * time.Millisecond)
+	return system.Result{Stdout: []byte("\n" + adminMark + string(b) + "\n")}, nil
 }
 
 func devAppCheck(root system.FS, domain string) (int, error) {

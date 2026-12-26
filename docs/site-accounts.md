@@ -25,7 +25,7 @@ For its own sites only:
 
 | | |
 |---|---|
-| Overview | PHP version and PHP settings, page cache, object cache, size on disk |
+| Overview | PHP version and PHP settings, page cache, object cache, size on disk, admin users of a Laravel site's Filament panel |
 | SSL | issue, renew and remove Let's Encrypt certificates |
 | Database | create databases up to the limit, reset passwords, export and import `.sql` files, drop databases the site doesn't use |
 | Cron | add, pause and delete cron jobs (they run as the site's user) |
