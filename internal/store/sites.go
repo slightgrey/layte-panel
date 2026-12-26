@@ -132,7 +132,7 @@ type App struct {
 	CanRollBack bool     `json:"can_roll_back,omitempty"`
 }
 
-// Source is the Git repository a static or Node.js site is deployed from.
+// Source is the Git repository a static, Node.js or Laravel site is deployed from.
 type Source struct {
 	Repo   string `json:"repo,omitempty"`   // https://… or git@host:path
 	Branch string `json:"branch,omitempty"` // "" = the repository's default

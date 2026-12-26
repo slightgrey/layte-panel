@@ -6,7 +6,7 @@
 |---|---|---|
 | WordPress | a new WordPress site | WordPress installed, a database, PHP |
 | PHP | your own PHP code, or a project you already have | an empty site, PHP, a database if you want one |
-| Laravel | a new Laravel project | Laravel installed with Composer, a database, PHP, the scheduler |
+| Laravel | a new Laravel project, or yours from Git | Laravel installed with Composer, a database, PHP, the scheduler |
 | Static | a built React, Vue or Angular app, or plain HTML | a site that serves your files; nothing runs on the server |
 | Shopify | a custom Shopify app or a Hydrogen storefront | a Node.js site with a guide for the variables it needs |
 | Node.js | Express, Next.js, Nuxt, NestJS and other apps that run on Node | its own Node.js, a service that keeps the app running, a small example app |
@@ -36,6 +36,10 @@ Layte creates a new project with Composer, as the site's own user:
 **The file limits of PHP** (upload size, memory, time) are under PHP settings on the Overview tab, as for every PHP site.
 
 ### A Laravel project you already have
+If it is in a Git repository, create a **Laravel** site and [deploy it from Git](#laravel-from-git). If it has data you need, import your database first (Database tab), and copy `APP_KEY` from your old `.env`: Laravel can't read encrypted data without it.
+
+To upload it instead:
+
 1. Create a site of type **PHP**, with a database.
 2. Upload the project to the site's folder over SFTP, so that its `public/` replaces the site's `public/`. Include `vendor/`, or run Composer on your computer first.
 3. Put the site's database name, user and password in `.env`, and set `APP_URL`.
@@ -85,11 +89,11 @@ A cron job that runs a script of the app needs the full path to Node, which you 
 Variables are kept in a file only root can read. The panel shows their names, never their values, and the audit log doesn't contain the values either. The app and its build get them.
 
 ## Deploy from Git
-For static and Node.js sites, on the **App** tab:
+For static, Node.js and Laravel sites, on the **App** tab:
 
 1. Enter the repository's address and press **Save repository**. Branch and subfolder are optional.
 2. For a private repository, use its `git@…` address, press **Create the key**, and add the key to the repository (on GitHub: Settings → Deploy keys, without write access). Each site has its own key.
-3. Press **Deploy**. Layte fetches the newest commit, installs the packages, runs the `build` script if there is one, and puts the result live.
+3. Press **Deploy**. Layte fetches the newest commit, installs the packages, runs the `build` script if there is one, and puts the result live. (Laravel has a few more steps, [see below](#laravel-from-git).)
 
 You start each deploy yourself; pushing to the repository doesn't. Addresses with a password or token in them are refused.
 
@@ -107,6 +111,29 @@ You start each deploy yourself; pushing to the repository doesn't. Addresses wit
 - **Variables:** the build can read the site's variables. In a static site, whatever the build puts into the files can be read by every visitor.
 - **Files your app writes** (uploads, an SQLite database) don't belong in the project's folder: every deploy starts with a fresh one. Keep them in a folder like `/home/<user>/<domain>/data`.
 
+### Laravel from Git
+A deploy gets the new version ready in a folder of its own, while the site runs on:
+
+1. It fetches the repository and runs `composer install --no-dev`, with the site's PHP version. `composer.lock` decides the versions, so commit it.
+2. If `package.json` has a `build` script, it installs the packages and builds the assets. A repository that already has `public/build/manifest.json` skips this.
+3. The site shows Laravel's maintenance page for a few seconds. The new version takes the place of the old one in `/home/<user>/<domain>/`, and `storage:link` and `migrate --force` run.
+4. Layte opens the home page. If a migration failed, or the page worked before and now answers with an error, the old version comes back.
+
+| | |
+|---|---|
+| **Stays** | `.env`, `storage/`, SQLite files in `database/`, the data in the database, and files at the top of the site's folder that the repository doesn't have |
+| **Is replaced** | everything else that is in the repository, whole folders at a time. The replaced version is kept for **Roll back** |
+
+- **Settings** belong in the site's `.env` (Files & SFTP tab). A `.env` in the repository is ignored. After a change of `.env`, no deploy is needed, unless you cache the settings (see below).
+- **Uploads** belong in `storage/app/public`. Files your app saves straight into `public/` are gone after a deploy.
+- **The first deploy** replaces the project Layte created. Its tables are dropped if they are exactly those of a new Laravel project and hold no users or jobs, so your own first migrations can run. In every other case the database is left alone.
+- **Migrations aren't undone**, by a failed deploy or by **Roll back**. Write them so that the previous version still works.
+- **Cached settings:** if you ran `php artisan optimize`, each deploy runs it again. If you didn't, Layte doesn't either, so changes to `.env` count at once.
+- **Paid packages** (Nova, Flux Pro and others): put Composer's `auth.json` in the site's folder. Only deploys use it, and it's never in the web root.
+- **PHP's opcache** notices changed files within 2 seconds, and a deploy waits for that. If you turned `opcache.validate_timestamps` off on the server, restart PHP-FPM after each deploy.
+- **Maintenance mode** you turned on yourself stays on.
+- A queue worker you run through cron picks up the new code when it starts next.
+
 ## RAM for a build
 Installing packages and building takes much more RAM than running the site. **New site** and the **App** tab show how much is free now, how much of it a build can use (128 MB stay for the server and its sites), and what builds usually take:
 
@@ -117,12 +144,15 @@ Installing packages and building takes much more RAM than running the site. **Ne
 | Small Angular app | about 600 MB |
 | Bigger projects | 1 GB or more |
 
-The first three are measured with the tools' starter projects, plus some margin. The last one is an estimate: a project with many packages or pages can need several GB.
+| Laravel: PHP packages only | about 150 MB |
+| Laravel with the assets of a small project (Vite) | about 350 MB |
+
+They are measured with the tools' starter projects, plus some margin, except for "bigger projects", which is an estimate: a project with many packages or pages can need several GB.
 
 - With too little RAM for even a small build, Layte asks before it starts one.
 - One build runs at a time. If it runs out of RAM, it is stopped, the message says so, and the site stays as it is.
 - The builds of a site login also stay inside the login's RAM limit.
-- **On a small server, build on your computer and upload the result.** A static site then needs almost no RAM on the server, and a Node.js app only what it takes to run.
+- **On a small server, build on your computer and upload the result.** A static site then needs almost no RAM on the server, and a Node.js app only what it takes to run. For Laravel, take `/public/build` out of `.gitignore` and commit the built assets.
 
 ## Shopify
 A Shopify store always runs at Shopify; it can't be hosted here. What can run here is code that works with a store. The **Shopify** type creates a Node.js site with HTTPS ticked, and a guide on its App tab:

@@ -13,15 +13,16 @@ import { Input } from "./ui/input";
 
 const mono = "font-mono text-xs";
 
-function describe(v: Deployed) {
+function describe(v: Deployed, laravel = false) {
   const when = v.at ? `, ${new Date(v.at * 1000).toLocaleString()}` : "";
-  return `${v.commit ? `commit ${v.commit.slice(0, 7)}` : v.dir ? "a version from Git" : "uploaded files"}${when}`;
+  return `${v.commit ? `commit ${v.commit.slice(0, 7)}` : v.dir ? "a version from Git" : laravel ? "the project from before the first deploy" : "uploaded files"}${when}`;
 }
 
-/** Deploy a static or Node.js site from a Git repository. */
+/** Deploy a static, Node.js or Laravel site from a Git repository. */
 export function DeployCard({ site, status }: { site: Site; status?: AppStatus }) {
   const app = site.app;
   const isStatic = site.kind === "static";
+  const isLaravel = site.kind === "laravel";
   const save = useSetAppSource(site.id);
   const deploy = useDeploy(site.id);
   const rollBack = useRollBack(site.id);
@@ -32,7 +33,14 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k].trim() !== saved[k]);
   const busy = save.isPending || deploy.isPending || rollBack.isPending || deployJob.working || rollBackJob.working || site.status !== "active";
-  const ram = buildRam(status);
+  const ram = buildRam(status, isLaravel);
+  const confirmDeploy = () =>
+    confirmBuild(ram) &&
+    (!isLaravel ||
+      Boolean(app.can_roll_back) ||
+      confirm("The first deploy replaces the project in the site's folder with the one from the repository. Its .env and storage/ stay. Roll back brings the old project back.\n\nDeploy?"));
+  const confirmRollBack = () =>
+    confirm(`Go back to the previous version (${describe(app.previous, isLaravel)})?${isLaravel ? " The database stays as it is: migrations aren't undone." : ""}`);
   const ssh = form.repo.trim().startsWith("git@");
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -51,14 +59,14 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => confirm(`Go back to the previous version (${describe(app.previous)})?`) && rollBack.mutate(undefined, { onSuccess: rollBackJob.start })}
+              onClick={() => confirmRollBack() && rollBack.mutate(undefined, { onSuccess: rollBackJob.start })}
             >
               <JobButtonLabel state={rollBackJob.state}>
                 <Undo2 /> Roll back
               </JobButtonLabel>
             </Button>
           )}
-          <Button size="sm" disabled={busy || dirty || !saved.repo} onClick={() => confirmBuild(ram) && deploy.mutate(undefined, { onSuccess: deployJob.start })}>
+          <Button size="sm" disabled={busy || dirty || !saved.repo} onClick={() => confirmDeploy() && deploy.mutate(undefined, { onSuccess: deployJob.start })}>
             <JobButtonLabel state={deployJob.state}>
               <Rocket /> Deploy
             </JobButtonLabel>
@@ -69,8 +77,10 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
         <p className="text-sm text-muted-foreground">
           {app.can_roll_back ? (
             <>
-              Live: <span className="font-medium text-foreground">{describe(app.current)}</span>. Before it: {describe(app.previous)}.
+              Live: <span className="font-medium text-foreground">{describe(app.current, isLaravel)}</span>. Before it: {describe(app.previous, isLaravel)}.
             </>
+          ) : isLaravel ? (
+            "Layte fetches the repository, installs its packages with Composer, builds its assets if it has any, and runs the migrations. If a step fails, the version that was live stays or comes back."
           ) : (
             "Layte fetches the repository, installs its packages, runs its build script and puts the result live. If a step fails, the site stays as it is."
           )}
@@ -91,7 +101,7 @@ export function DeployCard({ site, status }: { site: Site; status?: AppStatus })
               <Field label="Build folder" htmlFor="output" hint="Empty: Layte finds it (dist, build, out…).">
                 <Input id="output" spellCheck={false} className="font-mono" placeholder="dist" value={form.output} onChange={set("output")} />
               </Field>
-            ) : (
+            ) : isLaravel ? null : (
               <Field label="Setup script" htmlFor="setup" hint="Optional. A package.json script that runs before each new version starts, like database migrations.">
                 <Input id="setup" spellCheck={false} className="font-mono" placeholder="migrate" value={form.setup} onChange={set("setup")} />
               </Field>

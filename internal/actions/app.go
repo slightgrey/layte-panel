@@ -537,6 +537,7 @@ type AppResult struct {
 	OutOfRAM   bool     `json:"out_of_ram,omitempty"`
 	Commit     string   `json:"commit,omitempty"` // deploy.fetch
 	Folder     string   `json:"folder,omitempty"` // deploy.build: a static site's finished files
+	Notes      []string `json:"notes,omitempty"`  // laravel.deploy: what the user should know
 }
 
 func (d Deps) appControl(ctx context.Context, _ agent.Actor, p AppControlParams) (any, error) {

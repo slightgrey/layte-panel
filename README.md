@@ -20,7 +20,7 @@ Choose a type on **New site**, and Layte Panel sets up everything it needs in on
 | **Node.js** | Express, Next.js, Nuxt, NestJS and similar apps, kept running by systemd, with their own Node.js version, RAM limit and variables |
 | **Shopify** | a custom Shopify app or a Hydrogen storefront, running on Node.js (not a Shopify store itself) |
 
-Every site gets its own Linux user, folder and nginx config (PHP sites also their own PHP-FPM pool), and can have a free SSL certificate and its own panel login from the start. Static and Node.js sites can **deploy from Git** (public, or private with a deploy key) and roll back. See [docs/site-types.md](docs/site-types.md).
+Every site gets its own Linux user, folder and nginx config (PHP sites also their own PHP-FPM pool), and can have a free SSL certificate and its own panel login from the start. Laravel, static and Node.js sites can **deploy from Git** (public, or private with a deploy key) and roll back. See [docs/site-types.md](docs/site-types.md).
 
 ## Features
 - **Sites:**

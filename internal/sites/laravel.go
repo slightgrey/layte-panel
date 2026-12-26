@@ -97,3 +97,49 @@ func (s *Service) moveScheduler(ctx context.Context, actor agent.Actor, site sto
 	}
 	return s.syncCron(ctx, actor, site)
 }
+
+const laravelRAMAdvice = "Give the server more RAM, or build the assets on your own computer: take /public/build out of .gitignore, run npm run build and commit the result. Layte then leaves npm out."
+
+// publishLaravel puts the project built in dir live.
+func (s *Service) publishLaravel(ctx context.Context, j *jobs.Job, actor agent.Actor, site store.Site, dir string) error {
+	p := actions.LaravelDeployParams{Op: "publish", Dir: dir}
+	if site.App.Current.At == 0 && site.DBName != "" { // never deployed
+		db, err := s.configDatabase(ctx, actor, site)
+		if err != nil {
+			return err
+		}
+		if db.name == site.DBName {
+			p.StarterDB = db.name
+		}
+	}
+	j.Step("Put the new version live and run its migrations")
+	return s.switchLaravel(ctx, j, actor, site, p)
+}
+
+// rollBackLaravel swaps the live version with the previous one.
+func (s *Service) rollBackLaravel(ctx context.Context, j *jobs.Job, actor agent.Actor, site store.Site) error {
+	j.Step("Put the previous version live")
+	j.Log("The database stays as it is: migrations aren't undone.")
+	return s.switchLaravel(ctx, j, actor, site, actions.LaravelDeployParams{Op: "rollback"})
+}
+
+func (s *Service) switchLaravel(ctx context.Context, j *jobs.Job, actor agent.Actor, site store.Site, p actions.LaravelDeployParams) error {
+	p.AppRef, p.PHPVersion, p.SSL, p.Limited = appRef(site), site.PHPVersion, site.SSL, site.OwnFPM
+	var res actions.AppResult
+	if err := s.longCall(ctx, actions.LaravelDeployTimeout, "laravel.deploy", actor, p, &res); err != nil {
+		return err
+	}
+	for _, n := range res.Notes {
+		j.Log("%s", n)
+	}
+	if res.OK {
+		if res.HTTPStatus > 0 && res.HTTPStatus < 500 {
+			j.Log("The home page answers (HTTP %d).", res.HTTPStatus)
+		}
+		return nil
+	}
+	if out := strings.Join(res.Output, "\n"); strings.Contains(out, "already exists") && strings.Contains(out, "42S01") {
+		j.Log("The database already has a table the project wants to create. If its data isn't needed, use an empty database: create one on the Database tab and put its name, user and password in .env.")
+	}
+	return appFailure(j, res)
+}

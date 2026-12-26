@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -13,7 +14,10 @@ import (
 	"github.com/slightgrey/layte-panel/internal/templates"
 )
 
-// Deploying static and Node.js sites from Git.
+// Deploying static, Node.js and Laravel sites from Git.
+
+// gitKinds are the types of sites that can be deployed from Git.
+var gitKinds = []string{templates.KindStatic, templates.KindNode, templates.KindLaravel}
 
 // Presets a Node.js site can be created with, and the script their projects
 // run before a new version starts.
@@ -34,7 +38,7 @@ type SourceFields struct {
 
 // SetSource saves where the site is deployed from. It deploys nothing.
 func (s *Service) SetSource(ctx context.Context, site store.Site, f SourceFields) error {
-	if err := s.requireApp(site, templates.KindStatic, templates.KindNode); err != nil {
+	if err := s.requireApp(site, gitKinds...); err != nil {
 		return err
 	}
 	src := store.Source{}
@@ -46,11 +50,11 @@ func (s *Service) SetSource(ctx context.Context, site store.Site, f SourceFields
 		if err := actions.ValidateSource(src.Repo, src.Branch, src.Subdir, src.Output, src.Setup); err != nil {
 			return badRequest("%v", err)
 		}
-		if site.Kind == templates.KindStatic && src.Setup != "" {
-			return badRequest("a static site has no setup script")
+		if site.Kind != templates.KindNode && src.Setup != "" {
+			return badRequest("only Node.js sites have a setup script")
 		}
-		if site.Kind == templates.KindNode && src.Output != "" {
-			return badRequest("a Node.js site has no build folder")
+		if site.Kind != templates.KindStatic && src.Output != "" {
+			return badRequest("only static sites have a build folder")
 		}
 	}
 	return s.Store.UpdateSiteApp(ctx, site.ID, func(a *store.App) { a.Source = src })
@@ -58,7 +62,7 @@ func (s *Service) SetSource(ctx context.Context, site store.Site, f SourceFields
 
 // DeployKey returns the site's public deploy key, and makes it if needed.
 func (s *Service) DeployKey(ctx context.Context, actor agent.Actor, site store.Site) (string, error) {
-	if err := s.requireApp(site, templates.KindStatic, templates.KindNode); err != nil {
+	if err := s.requireApp(site, gitKinds...); err != nil {
 		return "", err
 	}
 	var res struct {
@@ -71,7 +75,7 @@ func (s *Service) DeployKey(ctx context.Context, actor agent.Actor, site store.S
 // Deploy starts a job that fetches the site's repository, builds it and puts
 // it live. If anything fails, what was live stays (or comes back).
 func (s *Service) Deploy(ctx context.Context, actor agent.Actor, site store.Site) (string, error) {
-	if err := s.requireApp(site, templates.KindStatic, templates.KindNode); err != nil {
+	if err := s.requireApp(site, gitKinds...); err != nil {
 		return "", err
 	}
 	if site.App.Repo == "" {
@@ -82,7 +86,7 @@ func (s *Service) Deploy(ctx context.Context, actor agent.Actor, site store.Site
 		if site, err = s.Store.SiteByID(ctx, site.ID); err != nil {
 			return err
 		}
-		app, static := site.App, site.Kind == templates.KindStatic
+		app := site.App
 		id := releaseID(app)
 		next := store.Deployed{Dir: actions.ReleaseDir(id, app.Subdir)}
 		defer func() {
@@ -112,28 +116,39 @@ func (s *Service) Deploy(ctx context.Context, actor agent.Actor, site store.Site
 
 		j.Step("Install the packages and build")
 		res = actions.AppResult{}
-		node := app.Node
-		if static {
-			node = defaultNode // only builds with it
+		if site.Kind == templates.KindLaravel {
+			err = s.longCall(ctx, actions.AppBuildTimeout, "laravel.build", actor, actions.LaravelBuildParams{
+				AppRef: appRef(site), PHPVersion: site.PHPVersion, Node: defaultNode, Dir: next.Dir, Limited: site.OwnFPM}, &res)
+		} else {
+			err = s.longCall(ctx, actions.AppBuildTimeout, "deploy.build", actor, actions.DeployBuildParams{
+				AppRef: appRef(site), Static: site.Kind == templates.KindStatic, Node: cmp.Or(app.Node, defaultNode), // a static site only builds with it
+				Dir: next.Dir, Output: app.Output, Setup: app.Setup, Limited: site.OwnFPM}, &res)
 		}
-		if err := s.longCall(ctx, actions.AppBuildTimeout, "deploy.build", actor, actions.DeployBuildParams{
-			AppRef: appRef(site), Static: static, Node: node, Dir: next.Dir, Output: app.Output, Setup: app.Setup, Limited: site.OwnFPM}, &res); err != nil {
+		if err != nil {
 			return err
 		}
 		if !res.OK {
-			if res.OutOfRAM {
+			if res.OutOfRAM && site.Kind == templates.KindLaravel {
+				j.Log("%s", laravelRAMAdvice)
+			} else if res.OutOfRAM {
 				j.Log("%s", outOfRAMAdvice)
 			}
 			return appFailure(j, res)
 		}
 
-		if static {
+		switch site.Kind {
+		case templates.KindLaravel:
+			if err := s.publishLaravel(ctx, j, actor, site, next.Dir); err != nil {
+				return err
+			}
+			next.Dir = "" // it is in the site's folder now
+		case templates.KindStatic:
 			j.Step("Put the new version live")
 			if err := s.Agent.Call(ctx, "deploy.static", actor, actions.DeployStaticParams{AppRef: appRef(site), Op: "publish", Folder: res.Folder}, nil); err != nil {
 				return err
 			}
 			next.Dir = "" // it is public/ now
-		} else {
+		default:
 			updated := site
 			updated.App.Current = next
 			if err := s.replaceApp(ctx, j, actor, site, updated); err != nil {
@@ -202,7 +217,7 @@ func fetchHint(repo, output string) string {
 // RollBack starts a job that puts the previous version live again. Doing it
 // twice returns to where you were.
 func (s *Service) RollBack(ctx context.Context, actor agent.Actor, site store.Site) (string, error) {
-	if err := s.requireApp(site, templates.KindStatic, templates.KindNode); err != nil {
+	if err := s.requireApp(site, gitKinds...); err != nil {
 		return "", err
 	}
 	if !site.App.CanRollBack {
@@ -214,12 +229,17 @@ func (s *Service) RollBack(ctx context.Context, actor agent.Actor, site store.Si
 			return err
 		}
 		app := site.App
-		if site.Kind == templates.KindStatic {
+		switch site.Kind {
+		case templates.KindLaravel:
+			if err := s.rollBackLaravel(ctx, j, actor, site); err != nil {
+				return err
+			}
+		case templates.KindStatic:
 			j.Step("Put the previous version live")
 			if err := s.Agent.Call(ctx, "deploy.static", actor, actions.DeployStaticParams{AppRef: appRef(site), Op: "rollback"}, nil); err != nil {
 				return err
 			}
-		} else {
+		default:
 			back := site
 			back.App.Current = app.Previous
 			if err := s.replaceApp(ctx, j, actor, site, back); err != nil {
@@ -229,7 +249,7 @@ func (s *Service) RollBack(ctx context.Context, actor agent.Actor, site store.Si
 		if app.Previous.Commit != "" {
 			j.Log("Commit %.7s is live again.", app.Previous.Commit)
 		} else {
-			j.Log("The uploaded files are live again.")
+			j.Log("The files from before the first deploy are live again.")
 		}
 		return s.setVersion(ctx, site, app.Previous, app.Current)
 	})
