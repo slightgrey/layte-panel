@@ -127,8 +127,10 @@ itself; `deploy/install.sh` creates it (and the systemd units).
 - **Databases**:
   - Every database is listed with its size.
   - Only databases recorded in Layte's `databases` table can be dropped or have their password reset.
-  - Site databases are dropped together with their site.
-  - WordPress databases can't have their password reset here, because that would break `wp-config.php`.
+  - Site databases are dropped together with their site. One the site doesn't use can be dropped on its own: `configDatabase` in `internal/sites/wpconfig.go` reads which one that is.
+  - A new password for the database a WordPress site uses is written into `wp-config.php` in the same step.
+  - A site login's limit is `User.MaxDatabases` in `internal/store/users.go`.
+  - `_` is a wildcard in the database name of a `GRANT`: always write it with `grantName`.
 - **Cron**:
   - One `/etc/cron.d/layte-<domain_with_underscores>` file per site.
   - Each line runs as the site user, from the site folder, appending output to `logs/cron.log`.

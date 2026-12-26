@@ -265,7 +265,7 @@ export function LimitsFields({ id, value: v, onChange, compact = false }: { id: 
   const quotaOn = Boolean(quota.data?.enabled);
   return (
     <div className={compact ? "flex flex-wrap items-end gap-2" : "grid gap-4 sm:grid-cols-2"}>
-      <Field label="Subdomains" htmlFor={`${id}-sub`} hint={compact ? undefined : "How many subdomain sites they may add (0-100)."}>
+      <Field label="Subdomains" htmlFor={`${id}-sub`} hint={compact ? undefined : "How many subdomain sites they may add (0-100). They may have one database per site and 3 extra."}>
         <Input id={`${id}-sub`} type="number" min={0} max={100} required className={w} value={v.subdomains} onChange={set("subdomains")} />
       </Field>
       <Field label="CPU %" htmlFor={`${id}-cpu`} hint={compact ? undefined : "100 = one full CPU core. 0 = no limit."}>

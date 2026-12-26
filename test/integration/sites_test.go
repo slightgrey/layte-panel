@@ -197,7 +197,7 @@ func TestWordPressSiteLifecycle(t *testing.T) {
 	}
 
 	// Databases: create a standalone one, list it, drop it.
-	if _, err := e.svc.CreateDatabase(ctx, e.actor, "layteit_extra", 0); err != nil {
+	if _, err := e.svc.CreateDatabase(ctx, e.actor, "layteit_extra", 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, dbs, err := e.svc.ListDatabases(ctx, e.actor)

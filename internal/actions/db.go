@@ -34,6 +34,10 @@ func (p DBCreateParams) Validate() error {
 	return validate.Password(p.Password)
 }
 
+// grantName is a database name for GRANT … ON `name`.*, where _ stands for
+// any character: unescaped, rights on a_b would also cover axb.
+func grantName(db string) string { return strings.ReplaceAll(db, "_", `\_`) }
+
 // dbCreate creates a database and a user with full rights on it. Works with
 // MySQL 8 and MariaDB (same SQL). The SQL, including the password, is sent on
 // stdin, so it never shows up in the process list. Names and the password are
@@ -47,7 +51,7 @@ func (d Deps) dbCreate(ctx context.Context, _ agent.Actor, p DBCreateParams) (an
 		"CREATE USER '%s'@'localhost' IDENTIFIED BY '%s';\n"+
 		"GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'localhost';\n"+
 		"FLUSH PRIVILEGES;\n",
-		p.Name, p.User, p.Password, p.Name, p.User)
+		p.Name, p.User, p.Password, grantName(p.Name), p.User)
 	if err := d.mysql(ctx, sql); err != nil {
 		if strings.Contains(err.Error(), "exists") {
 			return nil, agent.Errorf(agent.CodeInvalidParams, "database or user already exists: %v", err)

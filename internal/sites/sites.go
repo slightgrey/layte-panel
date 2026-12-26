@@ -37,6 +37,7 @@ type Service struct {
 	Logger *slog.Logger
 
 	portMu sync.Mutex // one Node.js site at a time picks its port
+	dbMu   sync.Mutex // one new database at a time: names and limits
 }
 
 // Log returns the service's logger.
@@ -89,6 +90,9 @@ type CreateRequest struct {
 	SaveSSLEmail bool `json:"-"`
 	// ReservedHosts are names no site may take: the panel's own address.
 	ReservedHosts []string `json:"-"`
+	// Owner is the site login that asks: its database limit applies (nil: an
+	// admin).
+	Owner *store.User `json:"-"`
 }
 
 type SSLFields struct {
@@ -232,6 +236,13 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 	}
 	site.FPMPool = poolPath(site, site.PHPVersion)
 	if req.CreateDB {
+		s.dbMu.Lock() // until the site is recorded with its database
+		defer s.dbMu.Unlock()
+		if req.Owner != nil {
+			if err := s.checkDatabaseLimit(ctx, *req.Owner); err != nil {
+				return "", 0, err
+			}
+		}
 		base := username
 		if parent.ID != 0 { // the main site's database is already named after the user
 			base = username + "_" + strings.TrimSuffix(domain, "."+parent.Domain)
@@ -588,8 +599,14 @@ func (s *Service) Delete(ctx context.Context, actor agent.Actor, site store.Site
 				j.Log("Warning: couldn't remove the login's limits (%v).", err)
 			}
 		}
-		// Without DropDB, linked databases are kept: deleting the site row unlinks
-		// them (ON DELETE SET NULL) and they stay manageable on the Databases page.
+		// Without DropDB, databases are kept. A subdomain's go to its main site,
+		// so its login still sees them; others lose their site (ON DELETE SET
+		// NULL) and stay manageable on the Databases page.
+		if !req.DropDB && site.ParentSiteID != 0 {
+			if err := s.Store.MoveDatabases(context.WithoutCancel(ctx), site.ID, site.ParentSiteID); err != nil {
+				return fail(err)
+			}
+		}
 		switch {
 		case req.RemoveFiles && sharedUser > 1:
 			dir := templates.Site{Domain: site.Domain, User: site.SystemUser}.Dir()
@@ -625,7 +642,13 @@ func (s *Service) siteDatabases(ctx context.Context, site store.Site) ([]store.D
 		return nil, fmt.Errorf("list databases of %s: %w", site.Domain, err)
 	}
 	if site.DBName != "" && !slices.ContainsFunc(dbs, func(d store.Database) bool { return d.Name == site.DBName }) {
-		dbs = append(dbs, store.Database{Name: site.DBName, User: site.DBUser, SiteID: site.ID})
+		// Unless the name now belongs to something else.
+		_, err := s.Store.DatabaseByName(ctx, site.DBName)
+		if errors.Is(err, store.ErrNotFound) {
+			dbs = append(dbs, store.Database{Name: site.DBName, User: site.DBUser, SiteID: site.ID})
+		} else if err != nil {
+			return nil, err
+		}
 	}
 	return dbs, nil
 }

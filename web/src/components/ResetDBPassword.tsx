@@ -18,7 +18,7 @@ export function ResetDBPassword({
   variant = "outline",
   label = "Reset password",
 }: {
-  db: DatabaseRow;
+  db: DatabaseRow & { in_use?: boolean };
   onSecrets: (s: Record<string, string>) => void;
   variant?: "outline" | "ghost";
   label?: string;
@@ -57,7 +57,8 @@ export function ResetDBPassword({
               ) : (
                 "the site's"
               )}{" "}
-              <code className="font-mono">wp-config.php</code> in the same step.
+              <code className="font-mono">wp-config.php</code> in the same step
+              {db.in_use === undefined && ", if the site uses this database"}.
             </p>
             <Notice>
               The site is checked right after the change. If it doesn't answer exactly as before, the old password and the old

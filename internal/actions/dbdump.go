@@ -81,7 +81,7 @@ func (d Deps) tempDBUser(ctx context.Context, db, grants string, fn func(user, p
 	user := "layte_tmp_" + strings.ToLower(rand.Text()[:10])
 	password := rand.Text() + rand.Text()
 	if err := d.mysql(ctx, fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED BY '%s';\nGRANT %s ON `%s`.* TO '%s'@'localhost';\n",
-		user, password, grants, db, user)); err != nil {
+		user, password, grants, grantName(db), user)); err != nil {
 		return fmt.Errorf("create temporary database user: %w", err)
 	}
 	defer d.mysql(context.WithoutCancel(ctx), fmt.Sprintf("DROP USER IF EXISTS '%s'@'localhost';\n", user))

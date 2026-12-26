@@ -98,6 +98,7 @@ func (d Deps) onlyGrantsOn(ctx context.Context, user, db string) error {
 			if j := strings.Index(on, " TO "); j >= 0 {
 				on = on[:j]
 			}
+			on = strings.ReplaceAll(on, `\`, "") // names are escaped (see grantName)
 		}
 		switch {
 		case strings.HasPrefix(line, "GRANT USAGE ON *.* TO "):

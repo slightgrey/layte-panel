@@ -384,6 +384,25 @@ export interface DatabaseRow {
   linked?: boolean; // existing database linked to an adopted site: never dropped or reset
 }
 
+/** A row on a site's Database tab. */
+export interface SiteDatabaseRow extends DatabaseRow {
+  /** The site's own config (wp-config.php, Laravel's .env) names it. */
+  in_use: boolean;
+  /** Made with the site, and Layte can't tell which one the site uses. */
+  main: boolean;
+  can_drop: boolean;
+}
+
+export interface SiteDatabasesResponse {
+  engine: string;
+  databases: SiteDatabaseRow[];
+  /** Site logins: databases of all their sites, and how many they may have (0 = no limit). */
+  used: number;
+  limit: number;
+  /** What a site login's database names start with ("" = anything). */
+  name_prefix: string;
+}
+
 export interface DatabasesResponse {
   engine: string;
   databases: DatabaseRow[];

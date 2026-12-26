@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/slightgrey/layte-panel/internal/store"
 )
 
 // checkDatabase writes a 404 unless the request may manage the {name} database.
@@ -41,7 +43,31 @@ func (s *server) handleListDatabases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"engine": engine, "databases": dbs})
 }
 
+// siteOwner is the site account that makes the request (nil: an admin).
+func siteOwner(r *http.Request) *store.User {
+	if si, _ := sessionFrom(r.Context()); isSiteUser(r) {
+		return &si.User
+	}
+	return nil
+}
+
+// GET /api/v1/sites/{id}/databases — the site's databases, which one it uses,
+// and for site accounts how many they may have.
+func (s *server) handleSiteDatabases(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.loadSite(w, r)
+	if !ok {
+		return
+	}
+	out, err := s.sites.SiteDatabases(r.Context(), actorOf(r), site, siteOwner(r))
+	if err != nil {
+		s.writeSiteError(w, "site databases", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // POST /api/v1/databases {name, site_id?} — 201 with the password (shown once).
+// Site accounts must name one of their sites and stay within their limit.
 func (s *server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name   string `json:"name"`
@@ -50,7 +76,16 @@ func (s *server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	pw, err := s.sites.CreateDatabase(r.Context(), actorOf(r), req.Name, req.SiteID)
+	sc, err := s.scopeOf(r)
+	if err != nil {
+		s.internalError(w, "create database", err)
+		return
+	}
+	if !sc.has(req.SiteID) {
+		writeError(w, http.StatusNotFound, "not_found", "no such site")
+		return
+	}
+	pw, err := s.sites.CreateDatabase(r.Context(), actorOf(r), req.Name, req.SiteID, siteOwner(r))
 	if err != nil {
 		s.writeSiteError(w, "create database", err)
 		return
@@ -59,12 +94,12 @@ func (s *server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"secrets": map[string]string{"db_name": req.Name, "db_user": req.Name, "db_password": pw}})
 }
 
-// DELETE /api/v1/databases/{name} {confirm}
+// DELETE /api/v1/databases/{name} {confirm} — never one that a site uses.
 func (s *server) handleDropDatabase(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Confirm string `json:"confirm"`
 	}
-	if !decodeJSON(w, r, &req) {
+	if !decodeJSON(w, r, &req) || !s.checkDatabase(w, r) {
 		return
 	}
 	if err := s.sites.DropDatabase(r.Context(), actorOf(r), r.PathValue("name"), req.Confirm); err != nil {

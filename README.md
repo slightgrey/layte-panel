@@ -21,7 +21,7 @@ Layte Panel is a self-hosted cPanel alternative for WordPress and PHP sites on y
   - WordPress speed: a page cache (nginx FastCGI cache) and an object cache (Redis). Each site gets its own small Redis that only it can reach.
   - Size on disk per site.
 - **SSL:** Let's Encrypt certificates via certbot, renewed automatically, with an expiry overview and certificate details. Issue one while creating the site, or later from its SSL tab. Test renewal or renew now from the panel.
-- **Databases:** create, drop and see sizes. Export and import `.sql` dumps. Reset passwords (shown once); for WordPress sites `wp-config.php` is updated in the same step.
+- **Databases:** create, drop and see sizes. Each site's Database tab lists its own; site logins can add some too, up to a limit. Export and import `.sql` dumps. Reset passwords (shown once); for WordPress sites `wp-config.php` is updated in the same step.
 - **Cron:** per-site jobs that run as the site's own user, with WP-Cron in one click.
 - **Logs:** live tail of nginx, PHP-FPM and site logs.
 - **File manager:** browse, edit, upload and download. It always runs as the site's user, inside the site folder.
