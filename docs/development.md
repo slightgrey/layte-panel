@@ -134,7 +134,9 @@ itself; `deploy/install.sh` creates it (and the systemd units).
   - Each line runs as the site user, from the site folder, appending output to `logs/cron.log`.
   - `%` characters are escaped automatically.
 - **Logs**:
-  - `logs.read` opens only nginx logs, `php*-fpm.log` and `/home/<user>/<domain>/logs/*.log`. Paths are checked again after following symlinks.
+  - `logs.read` opens only nginx logs, `php*-fpm.log` and `/home/<user>/<domain>/logs/*.log`. Paths are checked again after following symlinks, and a log in a user's home must stay in that home.
+  - A site's nginx logs are `/var/log/nginx/layte-<domain>.access.log` and `.error.log`. nginx opens them as root, so they can't be in a folder the site's user owns. Ubuntu's logrotate rule for nginx rotates them; deleting the site deletes them.
+  - When a change to the nginx templates must reach existing sites, raise `vhostVersion` in `internal/sites/refresh.go`.
   - The live tail is serve polling the agent once a second, pushed to the browser over SSE.
   - The poll action is "quiet" (debug-level logging), so it doesn't flood the journal.
 

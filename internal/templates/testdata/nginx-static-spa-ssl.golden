@@ -30,8 +30,8 @@ server {
     disable_symlinks if_not_owner from=$document_root;
     index index.html index.htm;
 
-    access_log /home/examplecom/example.com/logs/access.log;
-    error_log  /home/examplecom/example.com/logs/error.log;
+    access_log /var/log/nginx/layte-example.com.access.log;
+    error_log  /var/log/nginx/layte-example.com.error.log;
 
     # Never serve dotfiles (.git, .env, .htaccess), except ACME challenges.
     location ~ /\.(?!well-known/) {

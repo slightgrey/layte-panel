@@ -7,6 +7,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/pagecache"
 	"github.com/slightgrey/layte-panel/internal/phpini"
 	"github.com/slightgrey/layte-panel/internal/redirects"
+	"io/fs"
 	"path"
 	"regexp"
 	"strings"
@@ -320,6 +321,9 @@ func (d Deps) nginxVhostWrite(ctx context.Context, _ agent.Actor, p SiteConfigPa
 			return nil, configError(err)
 		}
 	}
+	if err := d.createNginxLogs(vsite); err != nil {
+		return nil, err
+	}
 	path, link := d.vhostFiles(p.Domain)
 	err = system.WriteConfig(ctx, d.FS, d.Runner, system.WriteSpec{
 		Path: path, Content: content, Link: link, Test: nginxTest, Reload: nginxReload,
@@ -381,7 +385,57 @@ func (d Deps) nginxVhostRemove(ctx context.Context, _ agent.Actor, p DomainParam
 	if err := system.RemoveConfig(ctx, d.FS, d.Runner, system.RemoveSpec{Path: templates.RedirectsPath(p.Domain)}); err != nil {
 		return nil, configError(err)
 	}
+	if err := d.removeNginxLogs(p.Domain); err != nil {
+		return nil, err
+	}
 	return map[string]bool{"removed": true}, nil
+}
+
+// admGID is Debian's and Ubuntu's fixed group ID of "adm", which may read logs.
+const admGID = 4
+
+// createNginxLogs creates the site's nginx logs with the owner and mode that
+// logrotate gives them later. nginx itself would create them readable by
+// every user on the server, other sites' users included.
+func (d Deps) createNginxLogs(site templates.Site) error {
+	for _, p := range []string{site.AccessLog(), site.ErrorLog()} {
+		if _, err := d.FS.Lstat(p); err == nil {
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("check %s: %w", p, err)
+		}
+		cred, err := d.Users.Lookup(d.webUser())
+		if err != nil {
+			return err
+		}
+		if err := d.FS.MkdirAll(templates.NginxLogDir, 0o755); err != nil {
+			return fmt.Errorf("create %s: %w", templates.NginxLogDir, err)
+		}
+		if err := d.FS.WriteFileAtomic(p, nil, 0o640); err != nil {
+			return fmt.Errorf("create %s: %w", p, err)
+		}
+		if err := d.FS.Chown(p, int(cred.UID), admGID); err != nil {
+			return fmt.Errorf("chown %s: %w", p, err)
+		}
+	}
+	return nil
+}
+
+// removeNginxLogs deletes the site's nginx logs, rotated ones included.
+func (d Deps) removeNginxLogs(domain string) error {
+	site := templates.Site{Domain: domain}
+	for _, p := range []string{site.AccessLog(), site.ErrorLog()} {
+		files, err := d.FS.Glob(p + "*")
+		if err != nil {
+			return err
+		}
+		for _, f := range files {
+			if err := d.FS.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("remove %s: %w", f, err)
+			}
+		}
+	}
+	return nil
 }
 
 // configError turns config-test failures into a typed agent error with the

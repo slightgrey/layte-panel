@@ -7,7 +7,12 @@ import (
 )
 
 // Setting keys.
-const SettingLetsEncryptEmail = "letsencrypt_email"
+const (
+	SettingLetsEncryptEmail = "letsencrypt_email"
+	// SettingVhostVersion is the nginx template version all sites were last
+	// rewritten with (sites.RefreshVhosts).
+	SettingVhostVersion = "vhost_version"
+)
 
 // Setting returns a setting's value, or "" if unset.
 func (s *Store) Setting(ctx context.Context, key string) (string, error) {

@@ -6,6 +6,8 @@ fastcgi_cache_path {{.CacheDir}} levels=1:2 keys_zone={{.CacheZone}}:2m max_size
 {{- template "nginx-top" .}}
 
     root {{.Public}};
+    # A link to a file of another user (another site) is never followed.
+    disable_symlinks if_not_owner from=$document_root;
     index index.php index.html index.htm;
 
 {{template "nginx-logs" .}}

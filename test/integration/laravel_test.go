@@ -70,8 +70,7 @@ func TestLaravelSiteLifecycle(t *testing.T) {
 	}
 	pkgs, _ := filepath.Glob(dir + "/vendor/*/*/composer.json")
 	t.Logf("%d packages", len(pkgs))
-	// (nginx itself owns its two logs.)
-	if out, _ := exec.Command("find", dir, "-user", "root", "-not", "-path", dir+"/logs/*").Output(); len(out) != 0 {
+	if out, _ := exec.Command("find", dir, "-user", "root").Output(); len(out) != 0 {
 		t.Errorf("owned by root:\n%s", out)
 	}
 	// Exactly what cron runs, as the site's user.

@@ -135,6 +135,16 @@ func (s Site) DataDir() string {
 	return s.Dir()
 }
 
+// NginxLogDir is nginx's own log folder. Only root can change it, and the
+// nginx package's logrotate rule covers every *.log in it.
+const NginxLogDir = "/var/log/nginx"
+
+// AccessLog and ErrorLog are the site's nginx logs. nginx opens them as root,
+// so they can't be in the site's logs/ folder: its user could swap the file
+// for a link and have root write anywhere.
+func (s Site) AccessLog() string { return NginxLogDir + "/layte-" + s.Domain + ".access.log" }
+func (s Site) ErrorLog() string  { return NginxLogDir + "/layte-" + s.Domain + ".error.log" }
+
 // BaseDirs is PHP's open_basedir: the folders the site's PHP may open.
 func (s Site) BaseDirs() string {
 	if s.WebRoot != "" {

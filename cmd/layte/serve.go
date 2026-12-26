@@ -17,6 +17,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/api"
 	"github.com/slightgrey/layte-panel/internal/auth"
 	"github.com/slightgrey/layte-panel/internal/jobs"
+	"github.com/slightgrey/layte-panel/internal/sites"
 	"github.com/slightgrey/layte-panel/internal/store"
 	"github.com/slightgrey/layte-panel/web"
 )
@@ -68,6 +69,10 @@ func runServe(args []string) error {
 	// are turned on in Settings.
 	checker := &alerts.Checker{Store: st, Keyring: kr, Agent: agentClient, Log: log, Hostname: host}
 	go checker.Run(ctx, 5*time.Minute)
+
+	// After an upgrade, existing sites may need the new nginx config too.
+	siteService := &sites.Service{Store: st, Agent: agentClient, Jobs: runner, Logger: log}
+	go siteService.RefreshVhosts(ctx, 5, 30*time.Second)
 
 	srv := &http.Server{
 		Addr: cfg.Listen,

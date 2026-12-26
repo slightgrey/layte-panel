@@ -132,7 +132,7 @@ func TestStaticSiteLifecycle(t *testing.T) {
 			t.Errorf("GET %s = %s, want %s", path, st, want)
 		}
 	}
-	if out, _ := exec.Command("find", dir, "-user", "root", "-not", "-path", dir+"/logs/*").Output(); len(out) != 0 {
+	if out, _ := exec.Command("find", dir, "-user", "root").Output(); len(out) != 0 {
 		t.Errorf("owned by root:\n%s", out)
 	}
 

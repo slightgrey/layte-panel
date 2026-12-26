@@ -13,6 +13,8 @@ The installer keeps:
 - the database
 - your sites
 
+Some versions change the nginx config of the sites Layte Panel configures. The new config is then written once, right after the upgrade, one site at a time: each is checked with `nginx -t`, and a site whose check fails keeps its old config. Changes made by hand in those files (`layte-<domain>.conf`) are lost, as they are whenever you change a setting of the site. If a site couldn't be updated, `journalctl -u layte` says why, and Layte Panel tries again the next time it starts.
+
 To move to a specific version (including rolling back), use `--version vX.Y.Z`.
 
 Releases are listed at <https://github.com/slightgrey/layte-panel/releases>.

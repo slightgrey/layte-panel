@@ -27,7 +27,7 @@ var allowedLogs = []*regexp.Regexp{
 	regexp.MustCompile(`^/home/[a-z][a-z0-9_-]{2,31}/logs/[A-Za-z0-9._-]+\.log$`),
 }
 
-// adoptedLogDir matches an adopted site's logs folder (from its Layte vhost).
+// adoptedLogDir matches an adopted site's logs folder (from its Layte pool).
 var adoptedLogDir = regexp.MustCompile(`^/home/[a-z][a-z0-9_-]{2,31}/logs$`)
 
 func logAllowed(p string) bool {
@@ -40,6 +40,16 @@ func logAllowed(p string) bool {
 		}
 	}
 	return false
+}
+
+// homeOf returns /home/<user> for a path below it, else "".
+func homeOf(p string) string {
+	rest, ok := strings.CutPrefix(p, "/home/")
+	if !ok {
+		return ""
+	}
+	user, _, _ := strings.Cut(rest, "/")
+	return "/home/" + user
 }
 
 // LogSource is one log file a user can view.
@@ -97,21 +107,22 @@ func (d Deps) logsSources(ctx context.Context, _ agent.Actor, _ agent.NoParams) 
 			}
 			// The PHP error log of the site's own PHP-FPM pool (adopted sites
 			// keep theirs where it was; WP Debug writes there).
+			logDir := ""
 			if site.PHPSocket != "" {
 				if pools := d.findPools(site.PHPSocket); len(pools) == 1 {
 					if l := poolErrorLog(pools[0].Content); l != "" {
 						add(l, "PHP error log", site.Domain)
+						if system.IsManaged(b) && adoptedLogDir.MatchString(path.Dir(l)) {
+							logDir = path.Dir(l)
+						}
 					}
 				}
 			}
 			// Everything in a Layte site's logs/ folder (php-error.log, cron.log, …):
 			// next to public/, or (adopted sites Layte took over) where the
-			// vhost's access log is.
-			logDir := ""
-			if strings.HasSuffix(site.Root, "/public") {
+			// pool's PHP error log is.
+			if logDir == "" && strings.HasSuffix(site.Root, "/public") {
 				logDir = path.Dir(site.Root) + "/logs"
-			} else if a := nginx.First(srv.Block, "access_log"); system.IsManaged(b) && a != nil && adoptedLogDir.MatchString(path.Dir(a.Arg(0))) {
-				logDir = path.Dir(a.Arg(0))
 			}
 			if logDir != "" {
 				logs, _ := d.FS.Glob(logDir + "/*.log")
@@ -119,7 +130,12 @@ func (d Deps) logsSources(ctx context.Context, _ agent.Actor, _ agent.NoParams) 
 				app, _ := d.FS.Glob(path.Dir(logDir) + "/storage/logs/*.log") // Laravel
 				sort.Strings(app)
 				for _, l := range append(logs, app...) {
-					add(l, strings.TrimSuffix(path.Base(l), ".log"), site.Domain)
+					label := strings.TrimSuffix(path.Base(l), ".log")
+					if system.IsManaged(b) && (label == "access" || label == "error") {
+						// nginx wrote here until its logs moved to /var/log/nginx.
+						label = "old " + label + " log"
+					}
+					add(l, label, site.Domain)
 				}
 			}
 		}
@@ -161,6 +177,11 @@ func (d Deps) logsRead(ctx context.Context, _ agent.Actor, p LogReadParams) (any
 	}
 	if !logAllowed(real) {
 		return nil, agent.Errorf(agent.CodeInvalidParams, "%s points outside the allowed log locations", p.Path)
+	}
+	// A site's user controls its logs/ folder: a link in it must not lead to
+	// another site's logs.
+	if u := homeOf(p.Path); u != "" && homeOf(real) != u {
+		return nil, agent.Errorf(agent.CodeInvalidParams, "%s points to another user's log", p.Path)
 	}
 	if fi, err := d.FS.Lstat(real); err != nil || !fi.Mode().IsRegular() {
 		return nil, agent.Errorf(agent.CodeNotFound, "%s is not a regular file", p.Path)
