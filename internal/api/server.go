@@ -144,6 +144,10 @@ func New(d Deps) http.Handler {
 	mux.Handle("PUT /api/v1/sites/{id}/app", siteAuthed(s.handleSetApp))
 	mux.Handle("PUT /api/v1/sites/{id}/app/variables", siteAuthed(s.handleSetAppVars))
 	mux.Handle("POST /api/v1/sites/{id}/app/install", siteAuthed(s.handleInstallApp))
+	mux.Handle("PUT /api/v1/sites/{id}/app/source", siteAuthed(s.handleSetAppSource))
+	mux.Handle("POST /api/v1/sites/{id}/app/deploy-key", siteAuthed(s.handleDeployKey))
+	mux.Handle("POST /api/v1/sites/{id}/app/deploy", siteAuthed(s.handleDeploy))
+	mux.Handle("POST /api/v1/sites/{id}/app/rollback", siteAuthed(s.handleRollBack))
 	mux.Handle("POST /api/v1/sites/{id}/app/{op}", siteAuthed(s.handleControlApp))
 
 	// Files (session only).

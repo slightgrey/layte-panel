@@ -2,7 +2,9 @@ package actions
 
 import (
 	"context"
+	"crypto/sha1"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -122,6 +124,9 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 				for _, a := range c.Args[:i] {
 					if e, ok := strings.CutPrefix(a, "--setenv="); ok {
 						inner.Env = append(inner.Env, e)
+					}
+					if dir, ok := strings.CutPrefix(a, "--working-directory="); ok {
+						inner.Dir = dir
 					}
 				}
 				return handle(inner)
@@ -265,7 +270,7 @@ const devSelfBin = "/usr/local/bin/layte"
 func fakeApp(root system.FS, c system.Cmd) (res system.Result, ok bool, err error) {
 	if c.Bin == devSelfBin && len(c.Args) > 0 && c.Args[0] == "app-run" {
 		time.Sleep(300 * time.Millisecond)
-		return res, true, nil
+		return res, true, fakeDeploy(root, c)
 	}
 	if c.Bin != systemctl || len(c.Args) < 2 {
 		return res, false, nil
@@ -296,6 +301,27 @@ func fakeApp(root system.FS, c system.Cmd) (res system.Result, ok bool, err erro
 			"\nResult=success\nExecMainStatus=0\nNRestarts=0\nMemoryCurrent=56623104\nActiveEnterTimestamp=Thu 2026-11-13 08:12:41 UTC\n")}, true, nil
 	}
 	return res, true, nil
+}
+
+// fakeDeploy leaves the files a git clone or an npm run build would.
+func fakeDeploy(root system.FS, c system.Cmd) error {
+	write := func(name, content string) error {
+		if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+			return err
+		}
+		return root.WriteFileAtomic(name, []byte(content), 0o644)
+	}
+	switch {
+	case slices.Contains(c.Args, "clone"):
+		dir := c.Args[len(c.Args)-1]
+		return errors.Join(
+			write(dir+"/package.json", `{"name":"demo","scripts":{"build":"vite build","start":"node server.js"}}`+"\n"),
+			write(dir+"/.git/HEAD", "ref: refs/heads/main\n"),
+			write(dir+"/.git/refs/heads/main", fmt.Sprintf("%x\n", sha1.Sum([]byte(time.Now().String())))))
+	case len(c.Args) > 1 && slices.Equal(c.Args[len(c.Args)-2:], []string{"run", "build"}):
+		return write(c.Dir+"/dist/index.html", "<!doctype html><title>Demo</title><h1>Built from Git</h1>\n")
+	}
+	return nil
 }
 
 func devAppCheck(root system.FS, domain string) (int, error) {

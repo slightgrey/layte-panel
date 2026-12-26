@@ -8,6 +8,7 @@ import { useCertificates } from "@/api/ssl";
 import type { SetupLink } from "@/api/types";
 import { useCreateUser } from "@/api/users";
 import { defaultLimits, LimitsFields, limitsBody } from "@/components/PanelLoginCard";
+import type { Preset } from "@/components/ShopifyGuide";
 import { type SiteType, SiteTypePicker } from "@/components/SiteTypePicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,8 +55,10 @@ export function NewSitePage() {
   const [nodeDb, setNodeDb] = useState(false); // most Node.js apps bring their own
   const [type, setType] = useState<SiteType>("wordpress");
   const wordpress = type === "wordpress";
-  const usesPhp = type !== "static" && type !== "node";
-  const node = useNodeVersions(type === "node");
+  const nodeApp = type === "node" || type === "shopify";
+  const usesPhp = type !== "static" && !nodeApp;
+  const node = useNodeVersions(nodeApp);
+  const [preset, setPreset] = useState<Preset>("shopify-app");
   const [nodeVersion, setNodeVersion] = useState(defaultNode);
   const [title, setTitle] = useState("");
   const [adminUser, setAdminUser] = useState("");
@@ -86,10 +89,10 @@ export function NewSitePage() {
         domain: fullDomain,
         aliases: sub ? [] : aliases.split(/[\s,]+/).filter(Boolean),
         username: sub ? undefined : username.trim() || undefined,
-        kind: wordpress ? "php" : type,
+        kind: wordpress ? "php" : type === "shopify" ? "node" : type,
         php_version: usesPhp ? phpValue : undefined,
-        app: type === "node" ? { node: nodeVersion } : undefined,
-        create_db: type === "php" ? createDb : type === "node" ? nodeDb : type !== "static",
+        app: nodeApp ? { node: nodeVersion, preset: type === "shopify" ? preset : undefined } : undefined,
+        create_db: type === "php" ? createDb : nodeApp ? nodeDb : type !== "static",
         wordpress: wordpress ? { title: title.trim() || fullDomain, admin_user: adminUser.trim(), admin_email: adminEmail.trim() } : undefined,
         parent_site_id: sub ? parentId : undefined,
         ssl: withSSL ? { email: sslEmail.trim() } : undefined,
@@ -129,7 +132,23 @@ export function NewSitePage() {
             <CardTitle>Type</CardTitle>
           </CardHeader>
           <CardContent>
-            <SiteTypePicker value={type} onChange={setType} />
+            <SiteTypePicker
+              value={type}
+              onChange={(t) => {
+                setType(t);
+                if (t === "shopify") setWithSSL(true); // Shopify opens apps on https:// only
+              }}
+            />
+            {type === "shopify" && (
+              <div className="mt-4 max-w-sm">
+                <Field label="What is it?" htmlFor="preset">
+                  <Select id="preset" value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
+                    <option value="shopify-app">A Shopify app</option>
+                    <option value="hydrogen">A Hydrogen storefront</option>
+                  </Select>
+                </Field>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -167,7 +186,7 @@ export function NewSitePage() {
                   </Select>
                 </Field>
               )}
-              {type === "node" && (
+              {nodeApp && (
                 <Field label="Node.js version" htmlFor="node" hint="You can change it later. The first site on a version downloads it (60 MB).">
                   <Select id="node" value={nodeVersion} onChange={(e) => setNodeVersion(e.target.value)}>
                     {(node.data?.versions ?? [{ major: defaultNode }]).map((v) => (
@@ -213,7 +232,7 @@ export function NewSitePage() {
           </Card>
         )}
 
-        {(type === "php" || type === "node") && (
+        {(type === "php" || nodeApp) && (
           <Card>
             <CardHeader>
               <CardTitle>Database</CardTitle>
@@ -222,8 +241,8 @@ export function NewSitePage() {
               <Checkbox
                 label="Create a MySQL database"
                 description="A database and user for this site; the password is shown once."
-                checked={type === "node" ? nodeDb : createDb}
-                onChange={(e) => (type === "node" ? setNodeDb : setCreateDb)(e.target.checked)}
+                checked={nodeApp ? nodeDb : createDb}
+                onChange={(e) => (nodeApp ? setNodeDb : setCreateDb)(e.target.checked)}
               />
             </CardContent>
           </Card>

@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -98,6 +99,8 @@ type AppParams struct {
 	MemoryMB int    `json:"memory_mb"`
 	// Limited: inside the site login's limits (its slice).
 	Limited bool `json:"limited,omitempty"`
+	// Dir is the deployed version to run (see ReleaseDir), "" = uploaded files.
+	Dir string `json:"dir,omitempty"`
 	// Starter puts a small example app in place if there is none yet.
 	Starter bool `json:"starter,omitempty"`
 }
@@ -122,6 +125,11 @@ func (p AppParams) Validate() error {
 	}
 	if err := validAppPort(p.Port); err != nil {
 		return err
+	}
+	if p.Dir != "" {
+		if err := validReleaseDir(p.Dir); err != nil {
+			return err
+		}
 	}
 	return ValidateApp(p.Node, p.Start, p.MemoryMB)
 }
@@ -190,7 +198,7 @@ WorkingDirectory=%s/%s
 ExecStart=%s app-run %s/logs/app.log %s %s
 Restart=on-failure
 RestartSec=3
-`, system.Marker, p.Domain, site.Dir(), AppDir, d.SelfBin, site.Dir(), nodeBin(version), strings.Join(args, " "))
+`, system.Marker, p.Domain, site.Dir(), cmp.Or(p.Dir, AppDir), d.SelfBin, site.Dir(), nodeBin(version), strings.Join(args, " "))
 	if slice != "" {
 		b.WriteString("Slice=" + slice + "\n")
 	}
@@ -337,9 +345,11 @@ func (d Deps) appRemove(ctx context.Context, _ agent.Actor, p AppRef) (any, erro
 	if err := system.RemoveConfig(ctx, d.FS, d.Runner, system.RemoveSpec{Path: appLogrotate(p.Domain)}); err != nil {
 		return nil, err
 	}
-	if ok, _ := d.FS.Exists(appEnvPath(p.Domain)); ok {
-		if err := d.FS.Remove(appEnvPath(p.Domain)); err != nil {
-			return nil, err
+	for _, f := range []string{appEnvPath(p.Domain), deployKeyPath(p.Domain), deployKeyPath(p.Domain) + ".pub"} {
+		if ok, _ := d.FS.Exists(f); ok {
+			if err := d.FS.Remove(f); err != nil {
+				return nil, err
+			}
 		}
 	}
 	d.pruneNode()
@@ -369,16 +379,21 @@ type AppStatus struct {
 	Exposed bool `json:"exposed"`
 	// Variables are the names of the app's variables, never the values.
 	Variables []string `json:"variables"`
+	// DeployKey is the site's public deploy key ("" = not made yet).
+	DeployKey string `json:"deploy_key,omitempty"`
+	// BuildMemoryMB is the RAM a build could use now.
+	BuildMemoryMB int `json:"build_memory_mb"`
 }
 
-// AppStatusParams: Port as in AppParams.
+// AppStatusParams: Port as in AppParams; app.status takes 0 for a static
+// site, which has no service.
 type AppStatusParams struct {
 	AppRef
 	Port int `json:"port"`
 }
 
 func (p AppStatusParams) Validate() error {
-	if err := p.AppRef.Validate(); err != nil {
+	if err := p.AppRef.Validate(); err != nil || p.Port == 0 {
 		return err
 	}
 	return validAppPort(p.Port)
@@ -431,6 +446,7 @@ func (d Deps) appStatus(ctx context.Context, _ agent.Actor, p AppStatusParams) (
 		st.Variables = append(st.Variables, name)
 	}
 	slices.Sort(st.Variables)
+	st.DeployKey, st.BuildMemoryMB = d.publicDeployKey(p.Domain), d.buildMemoryMB()
 	if st.State == "active" {
 		st.HTTPStatus, _ = d.appAnswers(ctx, p.Domain, p.Port)
 		st.Exposed = d.listensEverywhere(p.Port)
@@ -499,7 +515,7 @@ func (p AppControlParams) Validate() error {
 	if !slices.Contains([]string{"start", "stop", "restart"}, p.Op) {
 		return fmt.Errorf("unknown operation %q", p.Op)
 	}
-	return p.AppStatusParams.Validate()
+	return errors.Join(validAppPort(p.Port), p.AppStatusParams.Validate())
 }
 
 // AppResult says how a start or a build went. A failure of the app itself
@@ -512,6 +528,8 @@ type AppResult struct {
 	HTTPStatus int      `json:"http_status,omitempty"`
 	Exposed    bool     `json:"exposed,omitempty"`
 	OutOfRAM   bool     `json:"out_of_ram,omitempty"`
+	Commit     string   `json:"commit,omitempty"` // deploy.fetch
+	Folder     string   `json:"folder,omitempty"` // deploy.build: a static site's finished files
 }
 
 func (d Deps) appControl(ctx context.Context, _ agent.Actor, p AppControlParams) (any, error) {

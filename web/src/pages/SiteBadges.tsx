@@ -30,7 +30,7 @@ export function SiteBadges({ site, inTable = false }: { site: Site; inTable?: bo
       {site.wordpress && <Badge>WordPress</Badge>}
       {site.kind === "laravel" && <Badge>Laravel</Badge>}
       {site.kind === "static" && <Badge>Static</Badge>}
-      {site.kind === "node" && <Badge>Node.js</Badge>}
+      {site.kind === "node" && <Badge>{site.app.preset ? "Shopify" : "Node.js"}</Badge>}
       {site.ssl ? <Badge variant="success">HTTPS</Badge> : <Badge>HTTP only</Badge>}
     </>
   );

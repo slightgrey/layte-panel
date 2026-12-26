@@ -51,7 +51,11 @@
               "node": { "type": "string", "examples": ["24"] },
               "start": { "type": "string", "description": "package.json script or file" },
               "memory_mb": { "type": "integer", "description": "RAM limit" },
-              "port": { "type": "integer", "description": "where the app listens on 127.0.0.1" }
+              "port": { "type": "integer", "description": "where the app listens on 127.0.0.1" },
+              "repo": { "type": "string", "description": "Git repository the site is deployed from" },
+              "branch": { "type": "string" },
+              "current": { "type": "object", "description": "what is live; empty for uploaded files", "properties": { "dir": { "type": "string" }, "commit": { "type": "string" }, "at": { "type": "integer", "description": "Unix time" } } },
+              "can_roll_back": { "type": "boolean" }
             }
           },
           "ssl": { "type": "boolean" },

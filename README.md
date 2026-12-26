@@ -12,7 +12,7 @@ Layte Panel is a self-hosted cPanel alternative for WordPress and PHP sites on y
 - **Sites:**
   - Create sites in one step: Linux user, PHP-FPM pool, nginx vhost, MySQL/MariaDB database, and optionally WordPress via WP-CLI.
   - Or a new **Laravel** project: installed with Composer, connected to its database, with the scheduler running.
-  - Or a **static** site (a built React, Vue or Angular app), or a **Node.js** app (Express, Next.js…) with its own Node.js version, RAM limit and variables, kept running by systemd. See [docs/site-types.md](docs/site-types.md).
+  - Or a **static** site (a built React, Vue or Angular app), or a **Node.js** app (Express, Next.js…) with its own Node.js version, RAM limit and variables, kept running by systemd. **Deploy from Git** (public, or private with a deploy key), with roll back. Custom **Shopify** apps and Hydrogen storefronts run this way too. See [docs/site-types.md](docs/site-types.md).
   - Switch PHP version per site without downtime.
   - Delete sites.
   - Existing sites are imported read-only, and can be **adopted**: they get their own Linux user and a Layte-managed PHP pool, while your nginx config stays yours (preview first, automatic rollback).

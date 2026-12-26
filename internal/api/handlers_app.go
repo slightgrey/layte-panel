@@ -79,6 +79,61 @@ func (s *server) handleInstallApp(w http.ResponseWriter, r *http.Request) {
 	s.jobStarted(w, "install packages", jobID, site.ID, err)
 }
 
+// PUT /api/v1/sites/{id}/app/source {repo, branch, subdir, output, setup} —
+// where Deploy takes the site from. Returns the site.
+func (s *server) handleSetAppSource(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.loadSite(w, r)
+	if !ok {
+		return
+	}
+	var req sites.SourceFields
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if err := s.sites.SetSource(r.Context(), site, req); err != nil {
+		s.writeSiteError(w, "app source", err)
+		return
+	}
+	s.auditPanel(r, "site.source_set", map[string]any{"domain": site.Domain, "repo": req.Repo, "branch": req.Branch, "subdir": req.Subdir})
+	if site, ok = s.loadSite(w, r); ok {
+		writeJSON(w, http.StatusOK, site)
+	}
+}
+
+// POST /api/v1/sites/{id}/app/deploy-key — {public_key}, made if needed.
+func (s *server) handleDeployKey(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.loadSite(w, r)
+	if !ok {
+		return
+	}
+	key, err := s.sites.DeployKey(r.Context(), actorOf(r), site)
+	if err != nil {
+		s.writeSiteError(w, "deploy key", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"public_key": key})
+}
+
+// POST /api/v1/sites/{id}/app/deploy — fetch, build, put live. 202 {job_id}.
+func (s *server) handleDeploy(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.loadSite(w, r)
+	if !ok {
+		return
+	}
+	jobID, err := s.sites.Deploy(r.Context(), actorOf(r), site)
+	s.jobStarted(w, "deploy", jobID, site.ID, err)
+}
+
+// POST /api/v1/sites/{id}/app/rollback — the previous version again. 202 {job_id}.
+func (s *server) handleRollBack(w http.ResponseWriter, r *http.Request) {
+	site, ok := s.loadSite(w, r)
+	if !ok {
+		return
+	}
+	jobID, err := s.sites.RollBack(r.Context(), actorOf(r), site)
+	s.jobStarted(w, "roll back", jobID, site.ID, err)
+}
+
 // POST /api/v1/sites/{id}/app/{op} — start | stop | restart | update. 202 {job_id}.
 func (s *server) handleControlApp(w http.ResponseWriter, r *http.Request) {
 	site, ok := s.loadSite(w, r)

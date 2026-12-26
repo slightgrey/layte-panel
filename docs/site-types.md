@@ -8,6 +8,7 @@
 | PHP | your own PHP code, or a project you already have | an empty site, PHP, a database if you want one |
 | Laravel | a new Laravel project | Laravel installed with Composer, a database, PHP, the scheduler |
 | Static | a built React, Vue or Angular app, or plain HTML | a site that serves your files; nothing runs on the server |
+| Shopify | a custom Shopify app or a Hydrogen storefront | a Node.js site with a guide for the variables it needs |
 | Node.js | Express, Next.js, Nuxt, NestJS and other apps that run on Node | its own Node.js, a service that keeps the app running, a small example app |
 
 ## Laravel
@@ -44,6 +45,8 @@ Layte creates a new project with Composer, as the site's own user:
 ## Static
 nginx serves the files in `public/`. There is no PHP and no running program, so the site needs almost no RAM.
 
+[Deploy it from Git](#deploy-from-git), or upload it:
+
 1. Build the app on your computer (`npm run build`).
 2. Upload what is **inside** the build folder (`dist`, `build` or `out`) to `public/` on the Files & SFTP tab. A `.zip` is quickest: upload it and press **Unpack**.
 
@@ -57,6 +60,8 @@ Your app is in `/home/<user>/<domain>/app/`, outside the web root. It listens on
 **The app must listen on the port in the `PORT` variable**, for example `app.listen(process.env.PORT, process.env.HOST)`. Layte picks the port. `HOST` is `127.0.0.1`; if your app listens on every address instead, the App tab warns you. Next.js and Nuxt read `PORT` by themselves.
 
 ### Put your app there
+[Deploy it from Git](#deploy-from-git), or upload it:
+
 1. Upload the project to `app/` without `node_modules` (a `.zip` can be unpacked there). `package.json` must be right inside `app/`. Delete the example's `server.js` if your project doesn't have one.
 2. On the **App** tab, add the variables your app needs. You can paste a whole `.env` file.
 3. Press **Install packages and restart**. Layte installs exactly what `package-lock.json` says, if there is one. Tick **Also run the build script** for projects that need `npm run build`.
@@ -78,6 +83,36 @@ A cron job that runs a script of the app needs the full path to Node, which you 
 
 ### Variables
 Variables are kept in a file only root can read. The panel shows their names, never their values, and the audit log doesn't contain the values either. The app and its build get them.
+
+## Deploy from Git
+For static and Node.js sites, on the **App** tab:
+
+1. Enter the repository's address and press **Save repository**. Branch and subfolder are optional.
+2. For a private repository, use its `git@…` address, press **Create the key**, and add the key to the repository (on GitHub: Settings → Deploy keys, without write access). Each site has its own key.
+3. Press **Deploy**. Layte fetches the newest commit, installs the packages, runs the `build` script if there is one, and puts the result live.
+
+You start each deploy yourself; pushing to the repository doesn't. Addresses with a password or token in them are refused.
+
+| | Static | Node.js |
+|---|---|---|
+| Goes live | the build's folder replaces `public/`. Layte finds `dist`, `build`, `out` and Angular's `dist/<name>/browser`; set **Build folder** for another one. A repository without a build script is served as it is | the app runs from its own folder, `releases/<time>/` |
+| If it fails | the site isn't touched | the previous version runs again |
+| Interruption | none you would notice | a few seconds, while the app restarts |
+| Kept | the previous `public/` | the previous version |
+
+**Roll back** puts the previous version live again. Pressing it once more returns to the newer one. It doesn't undo changes to your database.
+
+- **Package manager:** npm, pnpm or Yarn, by the `packageManager` field in `package.json` or the lockfile. With a lockfile, exactly its versions are installed.
+- **Setup script** (Node.js): a script from `package.json` that runs after the build and before the new version starts, like database migrations.
+- **Variables:** the build can read the site's variables. In a static site, whatever the build puts into the files can be read by every visitor.
+- **Files your app writes** (uploads, an SQLite database) don't belong in the project's folder: every deploy starts with a fresh one. Keep them in a folder like `/home/<user>/<domain>/data`.
+- **RAM:** a build gets what the server can spare. Installing the packages of a small Vite project alone can take more than 256 MB. If a build runs out, the site stays as it is and the message says so. Then build on your computer and upload the result.
+
+## Shopify
+A Shopify store always runs at Shopify; it can't be hosted here. What can run here is code that works with a store. The **Shopify** type creates a Node.js site with HTTPS ticked, and a guide on its App tab:
+
+- **A Shopify app**, made with Shopify's app template. It needs `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_APP_URL` (`https://` and your domain), and `SCOPES` unless Shopify manages the installation. `shopify app env show` prints the values. The template's `setup` script is set as the setup script. The template keeps its sessions in an SQLite file inside the project: point Prisma to a MySQL database or to a file outside `releases/`, or every deploy signs your merchants out.
+- **A Hydrogen storefront.** It needs `PUBLIC_STORE_DOMAIN`, `PUBLIC_STOREFRONT_API_TOKEN`, `PRIVATE_STOREFRONT_API_TOKEN` and `SESSION_SECRET`; some frameworks want a prefix, such as `NEXT_PUBLIC_`. A project made for Shopify's Oxygen hosting needs a Node.js server entry before it runs here.
 
 ## Unpack a .zip
 Files & SFTP → **Unpack**, next to a `.zip`, puts its content in the folder you're in and replaces files with the same name. It works as the site's user. Archives with links or with paths that lead outside the folder are refused, and so are archives of more than 100,000 files or 2 GB unpacked.

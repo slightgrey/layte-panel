@@ -1,8 +1,8 @@
-import { AppWindow, Check, Code2, FileCode2, Globe, Hexagon, type LucideIcon } from "lucide-react";
+import { AppWindow, Check, Code2, FileCode2, Globe, Hexagon, type LucideIcon, ShoppingBag } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type SiteType = "wordpress" | "php" | "laravel" | "static" | "node";
+export type SiteType = "wordpress" | "php" | "laravel" | "static" | "node" | "shopify";
 
 interface TypeInfo {
   id: SiteType;
@@ -74,10 +74,10 @@ export const siteTypes: TypeInfo[] = [
     ],
     needs: [
       <>
-        The build of your app (<code className={mono}>npm run build</code> on your computer)
+        A Git repository, or the finished build (<code className={mono}>npm run build</code> on your computer)
       </>,
     ],
-    next: ["Upload the build on the Files & SFTP tab; a .zip can be unpacked there", "Nothing runs on the server, so it needs almost no RAM"],
+    next: ["Deploy from Git on the App tab, or upload the build; a .zip can be unpacked in Files", "Nothing runs on the server, so it needs almost no RAM"],
   },
   {
     id: "node",
@@ -95,7 +95,19 @@ export const siteTypes: TypeInfo[] = [
       </>,
       "RAM: from about 60 MB for a small app",
     ],
-    next: ["Upload the project on the Files & SFTP tab", "Install its packages and set variables on the App tab"],
+    next: ["Deploy from Git on the App tab, or upload the project", "Set its variables on the App tab"],
+  },
+  {
+    id: "shopify",
+    name: "Shopify",
+    icon: ShoppingBag,
+    short: "A custom Shopify app or a Hydrogen storefront",
+    creates: ["A Node.js site for the code of your app or storefront", "A guide on its App tab, with the variables Shopify needs"],
+    needs: [
+      "The code. A Shopify store itself always runs at Shopify and can't be hosted here",
+      "HTTPS: Shopify only opens apps on https:// addresses",
+    ],
+    next: ["Fill in the variables on the App tab", "Deploy from Git, or upload the project"],
   },
 ];
 

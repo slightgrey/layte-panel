@@ -8,6 +8,9 @@ server {
 
     location ^~ /.well-known/acme-challenge/ {
         root {{.Public}};
+{{- if not .PHPVersion}}
+        disable_symlinks if_not_owner from=$document_root;
+{{- end}}
     }
     location / {
         return 301 https://$host$request_uri;

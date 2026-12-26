@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver (pure Go, no CGO)
 )
@@ -25,7 +26,8 @@ var migrationsFS embed.FS
 
 // Store wraps the database handle. Query methods live in other files of this package.
 type Store struct {
-	DB *sql.DB
+	DB    *sql.DB
+	appMu sync.Mutex // see UpdateSiteApp
 }
 
 // Open opens (creating if needed) the SQLite database at path and runs migrations.
