@@ -138,6 +138,8 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/wp-admin.js", account(s.handleWPAdminScript))
 	mux.Handle("GET /api/v1/sites/{id}/wp-debug", siteAuthed(s.handleGetWPDebug))
 	mux.Handle("PUT /api/v1/sites/{id}/wp-debug", siteAuthed(s.handleSetWPDebug))
+	mux.Handle("GET /api/v1/sites/{id}/laravel-admin", siteAuthed(s.handleLaravelAdmin))
+	mux.Handle("POST /api/v1/sites/{id}/laravel-admin", siteAuthed(s.handleCreateLaravelAdmin))
 
 	// Static and Node.js sites (session only).
 	mux.Handle("GET /api/v1/sites/{id}/app", siteAuthed(s.handleAppStatus))

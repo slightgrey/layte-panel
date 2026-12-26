@@ -8,6 +8,7 @@ import { layteConfigs, siteKey, sitesKey, useDeleteSite, useSetPHPShell, useSite
 import type { SetupLink, Site } from "@/api/types";
 import { JobButtonLabel, useJobFeedback } from "@/components/JobFeedback";
 import { JobProgress } from "@/components/JobProgress";
+import { LaravelAdminCard } from "@/components/LaravelAdminCard";
 import { ObjectCacheCard } from "@/components/ObjectCacheCard";
 import { PageCacheCard } from "@/components/PageCacheCard";
 import { PanelLoginCard } from "@/components/PanelLoginCard";
@@ -108,6 +109,7 @@ export function SiteDetailPage() {
       )}
 
       <OverviewCard site={s} isAdmin={isAdmin} />
+      {s.managed && s.kind === "laravel" && <LaravelAdminCard site={s} />}
       {isAdmin && (s.managed || s.adopted) && !s.parent_site_id && <PanelLoginCard site={s} created={createdLogin} />}
       {layteConfigs(s) && s.wordpress && <PageCacheCard site={s} />}
       {s.wordpress && (s.managed || s.adopted) && s.system_user && <ObjectCacheCard site={s} />}
