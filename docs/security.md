@@ -31,7 +31,9 @@ Browser ── HTTPS ──▶ nginx (TLS, optional IP allowlist) ──▶ layt
 - **Unprivileged site work:** site files are handled by a helper process (`layte fsop`) running **as the site's own Linux user**, jailed to the site folder with `os.Root`. WP-CLI and cron jobs also run as the site user, never as root.
 - **Node.js apps and their builds** run as the site's user in a systemd sandbox: no new privileges, no capabilities, a read-only system, only the site's own folder visible, and a RAM limit. The start command is a script name or a file, checked by the agent and never passed to a shell. Apps listen on 127.0.0.1; like any local program, another site's app or PHP can connect to that port, so an app must not trust a request just because it comes from the server itself.
 - **Git deploys** run git in the same sandbox. Only `https://` and `git@` addresses are accepted, and git is told to use no other protocol. A server's SSH host key is remembered on the first connection.
-- **Static and Node.js sites:** nginx doesn't follow links to files of another user.
+- **nginx stays inside the site:** in the configs Layte writes, nginx doesn't follow a link to a file that belongs to another user, and it keeps its own logs in `/var/log/nginx/`, not in the site's folder. Two consequences:
+  - A link that **root** made in a site's web root, to files of the site's user, isn't followed either. Give the link itself to the site's user: `chown -h <user>:<user> <link>`.
+  - **nginx configs that are still yours** (imported sites, and adopted sites whose nginx config Layte doesn't manage) aren't changed. If people you don't fully trust can write to those sites' folders, keep `access_log` and `error_log` out of folders they own, and add `disable_symlinks if_not_owner from=$document_root;` to the `server` block.
 
 ## Object cache (Redis)
 Each WordPress site with the object cache on gets **its own Redis**, run by systemd (`layte-redis@<user>.service`) as the site's own user:

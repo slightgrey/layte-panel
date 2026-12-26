@@ -5,10 +5,12 @@ server {
     server_name example.com www.example.com;
 
     root /home/examplecom/example.com/public;
+    # A link to a file of another user (another site) is never followed.
+    disable_symlinks if_not_owner from=$document_root;
     index index.php index.html index.htm;
 
-    access_log /home/examplecom/example.com/logs/access.log;
-    error_log  /home/examplecom/example.com/logs/error.log;
+    access_log /var/log/nginx/layte-example.com.access.log;
+    error_log  /var/log/nginx/layte-example.com.error.log;
 
     client_max_body_size 1g;
 

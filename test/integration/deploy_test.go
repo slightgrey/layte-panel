@@ -147,7 +147,7 @@ func TestDeployNode(t *testing.T) {
 	if out, _ := exec.Command("find", dir+"/releases", "-name", ".git").Output(); len(out) != 0 {
 		t.Errorf("history left: %s", out)
 	}
-	if out, _ := exec.Command("find", dir, "-user", "root", "-not", "-path", dir+"/logs/*").Output(); len(out) != 0 {
+	if out, _ := exec.Command("find", dir, "-user", "root").Output(); len(out) != 0 {
 		t.Errorf("owned by root:\n%s", out)
 	}
 	if out, _ := exec.Command("runuser", "-u", site.SystemUser, "--", "cat", "/etc/layte/deploy/"+domain).Output(); len(out) != 0 {

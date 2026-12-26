@@ -314,6 +314,10 @@ func (d Deps) siteNginxTakeover(ctx context.Context, _ agent.Actor, p TakeoverPa
 	step(fmt.Sprintf("Started the Layte PHP %s pool %s", v, newPool))
 
 	// 2. The admin's vhost out, Layte's in (one nginx -t and reload).
+	undo = append(undo, func() { d.removeNginxLogs(p.Domain) })
+	if err := d.createNginxLogs(t.newVhost); err != nil {
+		return fail(err)
+	}
 	workers := d.nginxWorkers()
 	restore, err := system.ReplaceConfig(ctx, d.FS, d.Runner, system.ReplaceSpec{
 		New: system.WriteSpec{Path: t.vhost, Content: vhost, Link: t.link, Test: nginxTest, Reload: nginxReload},

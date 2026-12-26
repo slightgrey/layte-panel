@@ -8,9 +8,7 @@ server {
 
     location ^~ /.well-known/acme-challenge/ {
         root {{.Public}};
-{{- if not .PHPVersion}}
         disable_symlinks if_not_owner from=$document_root;
-{{- end}}
     }
     location / {
         return 301 https://$host$request_uri;
@@ -36,8 +34,9 @@ server {
     listen [::]:80;
 {{- end}}
     server_name {{.Domain}}{{range .Aliases}} {{.}}{{end}};{{end}}
-{{define "nginx-logs"}}    access_log {{.DataDir}}/logs/access.log;
-    error_log  {{.DataDir}}/logs/error.log;{{end}}
+{{- /* nginx opens its logs as root, so they are never in a folder the site's user can change. */ -}}
+{{define "nginx-logs"}}    access_log {{.AccessLog}};
+    error_log  {{.ErrorLog}};{{end}}
 {{define "nginx-dotfiles"}}    # Never serve dotfiles (.git, .env, .htaccess), except ACME challenges.
     location ~ /\.(?!well-known/) {
         deny all;
