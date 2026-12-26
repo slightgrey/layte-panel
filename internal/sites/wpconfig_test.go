@@ -20,3 +20,20 @@ define( 'DB_PASSWORD', 'secret' );
 		t.Errorf("empty file: %+v", got)
 	}
 }
+
+func TestConfigNames(t *testing.T) {
+	src := []byte("<?php\n// define( 'DB_NAME', 'old' );\n/** define( 'DB_NAME', 'older' ); */\ndefine( 'DB_NAME', 'new' );\ndefine( 'DB_NAME', 'ignored' );\n")
+	if got := parseWPConfig(src).Name; got != "new" {
+		t.Errorf("wp-config.php: %q", got)
+	}
+	for src, want := range map[string]string{
+		"APP_ENV=production\nDB_DATABASE=shop\nDB_USERNAME=u\n": "shop",
+		"DB_DATABASE = \"shop\" # main\n":                       "shop",
+		"#DB_DATABASE=old\nDB_DATABASE='shop'\r\n":              "shop",
+	} {
+		m := envDatabaseRe.FindStringSubmatch(src)
+		if m == nil || m[1] != want {
+			t.Errorf("%q: %v", src, m)
+		}
+	}
+}

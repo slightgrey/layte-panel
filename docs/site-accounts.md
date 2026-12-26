@@ -27,14 +27,14 @@ For its own sites only:
 |---|---|
 | Overview | PHP version and PHP settings, page cache, object cache, size on disk |
 | SSL | issue, renew and remove Let's Encrypt certificates |
-| Database | see the database, reset its password, export and import `.sql` files |
+| Database | create databases up to the limit, reset passwords, export and import `.sql` files, drop databases the site doesn't use |
 | Cron | add, pause and delete cron jobs (they run as the site's user) |
 | Redirects, WP Debug | as for admins |
 | Logs | the site's own nginx and PHP logs, with live tail |
 | Files & SFTP | file manager limited to the site's folder, and the SFTP login |
 | Subdomains | add subdomain sites up to the limit, and delete them |
 
-Admins only: deleting the main site, viewing the nginx config, adopting or taking over a site, creating, linking and unlinking databases, and anything server-wide.
+Admins only: deleting the main site, viewing the nginx config, adopting or taking over a site, linking and unlinking existing databases, and anything server-wide.
 
 The server enforces every one of these rules. A site login that opens another site's address gets "not found", and server pages answer "forbidden". Hiding them in the menu is only for convenience.
 
@@ -51,12 +51,29 @@ A subdomain site:
 
 Deleting a subdomain site removes only its folder (if you tick "Delete all site files"). The Linux user and the main site stay. The main site can't be deleted while it has subdomain sites.
 
+## Databases
+The site's **Database** tab lists its databases and has a **Create database** button, for every type of site.
+
+- **How many:** one for the main site, one for each subdomain the login may add, and 3 extra. With 5 subdomains that's 9. Once the main site and all 5 subdomains have a database, 3 are left. All the login's sites count together. Admins have no limit, and databases an admin adds to these sites count too.
+- **Names** start with the site's Linux user, like `example_staging`. The MySQL user has the same name and can only reach that database.
+- **Dropping:** a database the site uses can't be dropped. For WordPress and Laravel, Layte reads the name from `wp-config.php` or `.env` (a commented-out line counts too), and marks that database "in use". For other sites it can't tell: the one created with the site is marked "main" and stays, and for the others you're asked to check first.
+- **Deleting a subdomain without its databases** moves them to the main site's Database tab. They still count.
+
+### Switching a site to another database
+Useful for testing a restore or a big change, with a way back:
+1. Create a database and keep its password.
+2. Export the current database, then import that file into the new one.
+3. Put the new name, user and password in the site's config: `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `wp-config.php`, or `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` in Laravel's `.env`.
+
+To go back, put the old values back. Content added after the export exists only in the new database. Once you're happy with the new one, you can drop the old one.
+
 ## Limits
 Each site login has limits, set when you create it and changed any time on its Panel login card or the Users page (0 = no limit):
 
 | Limit | Default | How it's enforced |
 |---|---|---|
 | Subdomains | 5 | Layte refuses new subdomain sites past it |
+| Databases | 9 | follows the subdomain limit: one for the main site, one per allowed subdomain, and 3 extra |
 | CPU | 100% (one core) | kernel cgroup (`CPUQuota`): the login's PHP and cron jobs share it |
 | RAM | 512 MB | kernel cgroup (`MemoryMax`, no swap past it): if PHP needs more, requests fail |
 | Disk | none until quotas are on | Linux disk quota: writes past it fail everywhere (PHP, SFTP, cron, uploads) |
@@ -99,7 +116,7 @@ Adopted sites whose nginx config is still yours keep running in the shared PHP-F
 ![Users: site logins in a table, one opened with its limits, actions and usage](screenshots/users.png)
 
 **Users** (admins) lists every login. For each site login you can:
-- change the **limits**: subdomains, CPU, RAM and disk. Lowering the subdomain limit doesn't delete existing subdomains; it only stops new ones. New CPU and RAM limits apply at once;
+- change the **limits**: subdomains, CPU, RAM and disk. Lowering the subdomain limit (and the database limit with it) doesn't delete anything; it only stops new ones. New CPU and RAM limits apply at once;
 - see its **usage**;
 - **change the password** directly (they are signed out everywhere and their 2FA stays), or issue a **password reset link** (shown once, works like the setup link). Their current password keeps working until the link is used; then every session is signed out;
 - **reset 2FA** (for a lost phone; the user sets it up again at the next sign-in);

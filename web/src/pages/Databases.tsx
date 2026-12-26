@@ -1,10 +1,11 @@
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
-import { useCreateDatabase, useDatabases, useDropDatabase } from "@/api/databases";
+import { useCreateDatabase, useDatabases } from "@/api/databases";
 import { useSites } from "@/api/sites";
 import type { DatabaseRow } from "@/api/types";
 import { OneTimeSecrets } from "@/components/JobProgress";
+import { DropDatabaseDialog } from "@/components/DropDatabaseDialog";
 import { ResetDBPassword } from "@/components/ResetDBPassword";
 import { Spinner } from "@/components/Spinner";
 import { Badge } from "@/components/ui/badge";
@@ -105,46 +106,16 @@ function DBRow({ db, onSecrets }: { db: DatabaseRow; onSecrets: (s: Record<strin
               size="sm"
               className="text-destructive"
               disabled={Boolean(db.site_id)}
-              title={db.site_id ? "Delete the site to remove its database" : "Drop database"}
+              title={db.site_id ? "Drop it on the site's Database tab" : "Drop database"}
               onClick={() => setDropOpen(true)}
             >
               <Trash2 />
             </Button>
-            <DropDialog name={db.name} open={dropOpen} onClose={() => setDropOpen(false)} />
+            <DropDatabaseDialog name={db.name} open={dropOpen} onClose={() => setDropOpen(false)} />
           </div>
         )}
       </TableCell>
     </TableRow>
-  );
-}
-
-function DropDialog({ name, open, onClose }: { name: string; open: boolean; onClose: () => void }) {
-  const drop = useDropDatabase();
-  const [confirm, setConfirm] = useState("");
-  return (
-    <Dialog open={open} onClose={onClose} title={`Drop ${name}`}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          drop.mutate({ name, confirm }, { onSuccess: onClose });
-        }}
-      >
-        <p className="text-sm text-muted-foreground">Deletes the database, all its tables and its user. This can't be undone.</p>
-        <Field label={`Type ${name} to confirm`} htmlFor={`drop-${name}`}>
-          <Input id={`drop-${name}`} autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-        </Field>
-        <FormError message={drop.error?.message} />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" className="bg-destructive hover:bg-destructive/90" disabled={confirm !== name || drop.isPending}>
-            Drop database
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 

@@ -62,6 +62,33 @@ func (s *Store) DatabasesForSite(ctx context.Context, siteID int64) ([]Database,
 	return s.queryDatabases(ctx, `SELECT name, db_user, site_id, linked, created_at FROM databases WHERE site_id=? ORDER BY name`, siteID)
 }
 
+// CountAccountDatabases counts the databases of a main site and its
+// subdomains, including those of sites that are still being created.
+func (s *Store) CountAccountDatabases(ctx context.Context, mainID int64) (int, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `WITH mine AS (SELECT id, db_name FROM sites WHERE id=?1 OR parent_site_id=?1)
+		SELECT COUNT(*) FROM (
+			SELECT name FROM databases WHERE site_id IN (SELECT id FROM mine)
+			UNION SELECT db_name FROM mine WHERE db_name != '')`, mainID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count account databases: %w", err)
+	}
+	return n, nil
+}
+
+// MoveDatabases gives a site's databases to another site.
+func (s *Store) MoveDatabases(ctx context.Context, fromSite, toSite int64) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE databases SET site_id=? WHERE site_id=?`, toSite, fromSite)
+	return err
+}
+
+// SetSiteDatabase changes only which database is recorded as the site's own
+// ("" = none).
+func (s *Store) SetSiteDatabase(ctx context.Context, siteID int64, name, user string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE sites SET db_name=?, db_user=?, updated_at=? WHERE id=?`, name, user, time.Now().Unix(), siteID)
+	return err
+}
+
 func (s *Store) queryDatabases(ctx context.Context, query string, args ...any) ([]Database, error) {
 	rows, err := s.DB.QueryContext(ctx, query, args...)
 	if err != nil {

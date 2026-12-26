@@ -132,6 +132,14 @@ func (s *Store) DeleteUser(ctx context.Context, id int64) error {
 	return err
 }
 
+// extraDatabases is how many databases a site account may have on top of one
+// per site: to test a copy, or to switch a site to another one.
+const extraDatabases = 3
+
+// MaxDatabases is a site account's database limit: one for the main site, one
+// for each subdomain it may add, and a few extra.
+func (u User) MaxDatabases() int { return 1 + u.MaxSubdomains + extraDatabases }
+
 // SetMaxSubdomains changes a site account's subdomain limit.
 func (s *Store) SetMaxSubdomains(ctx context.Context, id int64, n int) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE users SET max_subdomains = ? WHERE id = ?`, n, id)

@@ -56,6 +56,7 @@ func (s *server) handleCreateSite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	req.Owner = siteOwner(r)
 	req.SaveSSLEmail = !isSiteUser(r)
 	req.ReservedHosts = panelHosts(r)
 	jobID, siteID, err := s.sites.Create(r.Context(), actorOf(r), req)

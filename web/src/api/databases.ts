@@ -1,12 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { DatabasesResponse, JobStarted, SecretsResponse } from "./types";
+import type { DatabasesResponse, JobStarted, SecretsResponse, SiteDatabasesResponse } from "./types";
 
 export const databasesKey = ["databases"] as const;
 
 /** GET /databases */
-export function useDatabases() {
-  return useQuery({ queryKey: databasesKey, queryFn: () => api<DatabasesResponse>("GET", "/databases") });
+export function useDatabases(enabled = true) {
+  return useQuery({ queryKey: databasesKey, queryFn: () => api<DatabasesResponse>("GET", "/databases"), enabled });
+}
+
+/** GET /sites/{id}/databases: the site's Database tab. */
+export function useSiteDatabases(siteId: number) {
+  return useQuery({
+    queryKey: [...databasesKey, "site", siteId],
+    queryFn: () => api<SiteDatabasesResponse>("GET", `/sites/${siteId}/databases`),
+  });
 }
 
 /** POST /databases: returns the password once. */

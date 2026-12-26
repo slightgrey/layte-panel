@@ -157,7 +157,10 @@ function DropDatabasesOption({ site, checked, onChange }: { site: Site; checked:
   return (
     <Checkbox
       label={list.length === 1 ? `Drop database ${list[0]}` : `Drop ${list.length} databases: ${list.join(", ")}`}
-      description={list.length === 1 ? "Deletes the database and its user. This can't be undone." : "Deletes these databases and their users. This can't be undone."}
+      description={
+        (list.length === 1 ? "Deletes the database and its user. This can't be undone." : "Deletes these databases and their users. This can't be undone.") +
+        (site.parent_site_id ? " If you leave this off, they move to the main site's Database tab." : "")
+      }
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
     />
