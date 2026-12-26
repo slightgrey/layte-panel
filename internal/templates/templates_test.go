@@ -34,6 +34,8 @@ func TestGolden(t *testing.T) {
 	tuned.PHP = phpini.Settings{MemoryLimit: "512M", UploadMax: "1G", MaxExecutionTime: 600, MaxInputVars: 5000}
 	noShell := site // a site login's site
 	noShell.BlockShell = true
+	laravel := sslSite
+	laravel.Kind = KindLaravel
 	tests := []struct {
 		golden string
 		render func(Site) ([]byte, error)
@@ -41,6 +43,7 @@ func TestGolden(t *testing.T) {
 		{"nginx-site.golden", Vhost},
 		{"nginx-site-ssl.golden", func(Site) ([]byte, error) { return Vhost(sslSite) }},
 		{"nginx-site-ssl-http2on.golden", func(Site) ([]byte, error) { return Vhost(http2On) }},
+		{"nginx-site-laravel.golden", func(Site) ([]byte, error) { return Vhost(laravel) }},
 		{"fpm-pool.golden", Pool},
 		{"fpm-pool-php-settings.golden", func(Site) ([]byte, error) { return Pool(tuned) }},
 		{"nginx-site-php-settings.golden", func(Site) ([]byte, error) { return Vhost(tuned) }},

@@ -28,6 +28,7 @@ export function SiteBadges({ site, inTable = false }: { site: Site; inTable?: bo
       {site.status === "failed" && <Badge variant="danger">failed</Badge>}
       {site.adopted && (inTable ? adopted : <Tooltip content={adoptedInfo(site)}>{adopted}</Tooltip>)}
       {site.wordpress && <Badge>WordPress</Badge>}
+      {site.kind === "laravel" && <Badge>Laravel</Badge>}
       {site.ssl ? <Badge variant="success">HTTPS</Badge> : <Badge>HTTP only</Badge>}
     </>
   );

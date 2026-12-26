@@ -50,12 +50,13 @@ func DevDeps(dir string) (Deps, error) {
 
 	cmds, _ := fs.Sub(fixturesFS, "fixtures/commands")
 	return Deps{
-		Runner:  &system.FakeRunner{Handle: devHandler(cmds, root)},
-		FS:      root,
-		Users:   system.DirUsers{FS: root},
-		WPCLI:   devWPCLI{fs: root},
-		FileOps: localFileOps{base: absDir},
-		Now:     time.Now,
+		Runner:   &system.FakeRunner{Handle: devHandler(cmds, root)},
+		FS:       root,
+		Users:    system.DirUsers{FS: root},
+		WPCLI:    devTool{wpCLI, root},
+		Composer: devTool{composer, root},
+		FileOps:  localFileOps{base: absDir},
+		Now:      time.Now,
 		// Dev sites aren't served, so they always "answer" 200.
 		SiteCheck:      func(context.Context, string, bool) (int, error) { return 200, nil },
 		SelfBin:        "/usr/local/bin/layte",
@@ -236,6 +237,12 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 			return devQuota(root, args[len(args)-1]), nil
 		case c.Bin == mountpointBin:
 			return system.Result{}, &system.ExitError{Bin: c.Bin, ExitCode: 1} // nothing is mounted in dev
+		case strings.HasPrefix(c.Bin, "/usr/bin/php") && slices.Equal(args, []string{"-m"}):
+			return system.Result{Stdout: []byte("[PHP Modules]\nctype\ncurl\ndom\nfileinfo\nmbstring\nmysqli\nopenssl\nPDO\npdo_mysql\nsession\ntokenizer\nxml\nzip\n\n[Zend Modules]\n")}, nil
+		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && args[0] == composer.path:
+			return fakeComposer(root, c)
+		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && args[0] == "artisan":
+			return system.Result{}, nil
 		case strings.HasPrefix(c.Bin, "/usr/bin/php") && len(args) > 0 && strings.HasSuffix(args[0], ".phar"):
 			return fakeWP(root, c)
 		case c.Bin == "/usr/bin/certbot" && len(args) > 0 && args[0] != "--version":

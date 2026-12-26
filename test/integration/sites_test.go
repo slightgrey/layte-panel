@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,6 +112,19 @@ func get(t *testing.T, host string) string {
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(resp.Body)
 	return resp.Status + "\n" + string(b)
+}
+
+// status is the status code of a path on a site ("200").
+func status(t *testing.T, host, path string) string {
+	t.Helper()
+	req, _ := http.NewRequest("GET", "http://127.0.0.1"+path, nil)
+	req.Host = host
+	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return strconv.Itoa(resp.StatusCode)
 }
 
 func nginxTestOK(t *testing.T) {

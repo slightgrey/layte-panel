@@ -9,6 +9,7 @@ import (
 	"github.com/slightgrey/layte-panel/internal/agent"
 	"github.com/slightgrey/layte-panel/internal/jobs"
 	"github.com/slightgrey/layte-panel/internal/store"
+	"github.com/slightgrey/layte-panel/internal/templates"
 	"github.com/slightgrey/layte-panel/internal/validate"
 )
 
@@ -31,6 +32,11 @@ func (s *Service) SwitchPHP(ctx context.Context, actor agent.Actor, site store.S
 	}
 	if err := validate.PHPVersion(version, installed); err != nil {
 		return "", badRequest("%v", err)
+	}
+	if site.Kind == templates.KindLaravel {
+		if err := s.checkLaravel(ctx, actor, version); err != nil {
+			return "", err
+		}
 	}
 	if version == site.PHPVersion {
 		return "", badRequest("%s already uses PHP %s", site.Domain, version)
@@ -82,6 +88,9 @@ func (s *Service) SwitchPHP(ctx context.Context, actor agent.Actor, site store.S
 			return err
 		}
 
+		if err := s.moveScheduler(ctx, actor, site, oldVersion, version); err != nil {
+			j.Log("Warning: couldn't move Laravel's scheduler to PHP %s (%v). Change its command on the Cron tab.", version, err)
+		}
 		// From here the switch is done; cleaning up the old pool is best effort.
 		j.Step("Remove PHP " + oldVersion + " pool")
 		if err := call("php.pool_remove", poolRemoveParams(site, oldVersion)); err != nil {

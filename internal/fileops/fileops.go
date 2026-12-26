@@ -31,11 +31,12 @@ type Request struct {
 	Op       string `json:"op"` // list | read | write | mkdir | delete | rename | stat
 	Root     string `json:"root"`
 	Path     string `json:"path"`
-	To       string `json:"to,omitempty"`     // rename target
-	Offset   int64  `json:"offset,omitempty"` // read/write position
-	Length   int    `json:"length,omitempty"` // read size
-	Chunk    []byte `json:"chunk,omitempty"`  // write data (JSON: base64)
-	Final    bool   `json:"final,omitempty"`  // write: last chunk, move into place
+	To       string `json:"to,omitempty"`      // rename target
+	Offset   int64  `json:"offset,omitempty"`  // read/write position
+	Length   int    `json:"length,omitempty"`  // read size
+	Chunk    []byte `json:"chunk,omitempty"`   // write data (JSON: base64)
+	Final    bool   `json:"final,omitempty"`   // write: last chunk, move into place
+	Private  bool   `json:"private,omitempty"` // write: a new file only its owner can read (0600)
 	ReadOnly bool   `json:"read_only,omitempty"`
 }
 
@@ -213,7 +214,11 @@ func write(root *os.Root, p string, req Request) (Response, error) {
 	if req.Offset == 0 {
 		flags |= os.O_TRUNC
 	}
-	f, err := root.OpenFile(tmp, flags, 0o644)
+	perm := fs.FileMode(0o644)
+	if req.Private {
+		perm = 0o600
+	}
+	f, err := root.OpenFile(tmp, flags, perm)
 	if err != nil {
 		return Response{}, err
 	}

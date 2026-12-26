@@ -63,7 +63,9 @@ func conflict(code, format string, args ...any) *Error {
 
 // CreateRequest is the "New site" form.
 type CreateRequest struct {
-	Domain     string           `json:"domain"`
+	Domain string `json:"domain"`
+	// Kind is what runs the site: "php" (the default; WordPress too) or "laravel".
+	Kind       string           `json:"kind"`
 	Aliases    []string         `json:"aliases"`
 	Username   string           `json:"username"` // optional; derived from the domain
 	PHPVersion string           `json:"php_version"`
@@ -110,6 +112,21 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 	}
 	if err := validate.PHPVersion(req.PHPVersion, installed); err != nil {
 		return "", 0, badRequest("%v", err)
+	}
+	switch req.Kind {
+	case "":
+		req.Kind = templates.KindPHP
+	case templates.KindPHP:
+	case templates.KindLaravel:
+		if req.WordPress != nil {
+			return "", 0, badRequest("choose either Laravel or WordPress")
+		}
+		if err := s.checkLaravel(ctx, actor, req.PHPVersion); err != nil {
+			return "", 0, err
+		}
+		req.CreateDB = true // sessions and the cache are kept in it
+	default:
+		return "", 0, badRequest("unknown site type %q", req.Kind)
 	}
 	if req.WordPress != nil {
 		req.CreateDB = true // WordPress needs a database
@@ -183,7 +200,7 @@ func (s *Service) Create(ctx context.Context, actor agent.Actor, req CreateReque
 	tsite := templates.Site{Domain: domain, Aliases: aliases, User: username, PHPVersion: req.PHPVersion}
 	site := store.Site{
 		Domain: domain, Aliases: aliases, SystemUser: username, RootPath: tsite.Dir() + "/public",
-		PHPVersion: req.PHPVersion, Managed: true, Source: "created", WordPress: req.WordPress != nil,
+		PHPVersion: req.PHPVersion, Managed: true, Source: "created", WordPress: req.WordPress != nil, Kind: req.Kind,
 		Status: "creating", NginxConf: templates.VhostPath(domain), FPMPool: templates.PoolPath(req.PHPVersion, domain),
 		ParentSiteID: parent.ID,
 		// A subdomain site of a site login: PHP shell functions follow the main site.
@@ -354,6 +371,11 @@ func (s *Service) runCreate(ctx context.Context, j *jobs.Job, actor agent.Actor,
 		}
 		secrets["wp_admin_url"] = "http://" + site.Domain + "/wp-admin/"
 		secrets["wp_admin_user"], secrets["wp_admin_password"] = wp.AdminUser, adminPW
+	}
+	if site.Kind == templates.KindLaravel {
+		if err := s.installLaravel(ctx, j, actor, site, secrets["db_password"], &undo); err != nil {
+			return err
+		}
 	}
 
 	// A login may have been created for the site while it was being created:

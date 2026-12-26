@@ -151,6 +151,8 @@ export interface Updates {
   checked_at: string;
 }
 
+export type SiteKind = "php" | "laravel";
+
 export interface Site {
   id: number;
   domain: string;
@@ -164,6 +166,8 @@ export interface Site {
   /** Adopted, and Layte manages its nginx config and pool (files stay in root_path). */
   nginx_managed: boolean;
   wordpress: boolean;
+  /** What runs the site (WordPress sites are php). */
+  kind: SiteKind;
   ssl: boolean;
   db_name: string;
   db_user: string;
@@ -455,6 +459,7 @@ export interface JobInfo {
 
 export interface CreateSiteRequest {
   domain: string;
+  kind: SiteKind;
   aliases: string[];
   username?: string;
   php_version: string;

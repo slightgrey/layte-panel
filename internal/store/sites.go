@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -25,15 +26,17 @@ type Site struct {
 	Adopted    bool     `json:"adopted"` // imported, then adopted: runs as SystemUser with a Layte pool
 	// NginxManaged: an adopted site whose vhost and pool Layte took over
 	// (rendered from its templates, keeping the site's own web root).
-	NginxManaged bool   `json:"nginx_managed"`
-	WordPress    bool   `json:"wordpress"`
-	SSL          bool   `json:"ssl"`
-	DBName       string `json:"db_name"`
-	DBUser       string `json:"db_user"`
-	Status       string `json:"status"`
-	NginxConf    string `json:"nginx_conf"`
-	FPMPool      string `json:"fpm_pool"`
-	CertPath     string `json:"cert_path"`
+	NginxManaged bool `json:"nginx_managed"`
+	WordPress    bool `json:"wordpress"`
+	// Kind is what runs the site: php (WordPress too) or laravel.
+	Kind      string `json:"kind"`
+	SSL       bool   `json:"ssl"`
+	DBName    string `json:"db_name"`
+	DBUser    string `json:"db_user"`
+	Status    string `json:"status"`
+	NginxConf string `json:"nginx_conf"`
+	FPMPool   string `json:"fpm_pool"`
+	CertPath  string `json:"cert_path"`
 	// PHPSettings are the site's PHP settings (managed sites; zero = defaults).
 	PHPSettings phpini.Settings `json:"php_settings"`
 	// PageCache is the site's page cache (managed WordPress sites).
@@ -58,7 +61,7 @@ type Site struct {
 }
 
 const siteCols = `id, domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl,
-	db_name, db_user, status, nginx_conf, fpm_pool, cert_path, adopted, php_settings_json, page_cache_json, nginx_managed, redirects_json, sftp_json, object_cache_json, parent_site_id, block_php_shell, own_fpm, created_at, updated_at`
+	db_name, db_user, status, nginx_conf, fpm_pool, cert_path, adopted, php_settings_json, page_cache_json, nginx_managed, redirects_json, sftp_json, object_cache_json, parent_site_id, block_php_shell, own_fpm, kind, created_at, updated_at`
 
 func scanSite(row interface{ Scan(...any) error }) (Site, error) {
 	var s Site
@@ -66,7 +69,7 @@ func scanSite(row interface{ Scan(...any) error }) (Site, error) {
 	var created, updated int64
 	var parent sql.NullInt64
 	err := row.Scan(&s.ID, &s.Domain, &aliases, &s.SystemUser, &s.RootPath, &s.PHPVersion, &s.Managed, &s.Source,
-		&s.WordPress, &s.SSL, &s.DBName, &s.DBUser, &s.Status, &s.NginxConf, &s.FPMPool, &s.CertPath, &s.Adopted, &php, &cache, &s.NginxManaged, &redirs, &sftp, &ocache, &parent, &s.BlockPHPShell, &s.OwnFPM, &created, &updated)
+		&s.WordPress, &s.SSL, &s.DBName, &s.DBUser, &s.Status, &s.NginxConf, &s.FPMPool, &s.CertPath, &s.Adopted, &php, &cache, &s.NginxManaged, &redirs, &sftp, &ocache, &parent, &s.BlockPHPShell, &s.OwnFPM, &s.Kind, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Site{}, ErrNotFound
 	}
@@ -144,10 +147,10 @@ func aliasesJSON(a []string) string {
 func (s *Store) CreateSite(ctx context.Context, x Site) (int64, error) {
 	now := time.Now().Unix()
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO sites
-		(domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl, db_name, db_user, status, nginx_conf, fpm_pool, cert_path, php_settings_json, page_cache_json, parent_site_id, block_php_shell, own_fpm, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(domain, aliases_json, system_user, root_path, php_version, managed, source, wordpress, ssl, db_name, db_user, status, nginx_conf, fpm_pool, cert_path, php_settings_json, page_cache_json, parent_site_id, block_php_shell, own_fpm, kind, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Domain, aliasesJSON(x.Aliases), x.SystemUser, x.RootPath, x.PHPVersion, x.Managed, x.Source, x.WordPress, x.SSL,
-		x.DBName, x.DBUser, x.Status, x.NginxConf, x.FPMPool, x.CertPath, phpSettingsJSON(x.PHPSettings), toJSON(x.PageCache), nullID(x.ParentSiteID), x.BlockPHPShell, x.OwnFPM, now, now)
+		x.DBName, x.DBUser, x.Status, x.NginxConf, x.FPMPool, x.CertPath, phpSettingsJSON(x.PHPSettings), toJSON(x.PageCache), nullID(x.ParentSiteID), x.BlockPHPShell, x.OwnFPM, cmp.Or(x.Kind, "php"), now, now)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return 0, fmt.Errorf("site %s: %w", x.Domain, ErrExists)

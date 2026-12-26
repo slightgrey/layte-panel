@@ -3,11 +3,7 @@ package actions
 import (
 	"bytes"
 	"context"
-	"crypto/sha512"
-	"encoding/hex"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -27,54 +23,7 @@ const (
 	wpCLIPath    = "/usr/local/lib/layte/wp-cli-" + wpCLIVersion + ".phar"
 )
 
-// WPCLI provides the path of a verified wp-cli.phar.
-type WPCLI interface {
-	Ensure(ctx context.Context) (string, error)
-}
-
-// downloadWPCLI fetches and verifies WP-CLI once, then reuses it.
-type downloadWPCLI struct {
-	fs     system.FS
-	client *http.Client
-}
-
-func (w downloadWPCLI) Ensure(ctx context.Context) (string, error) {
-	if b, err := w.fs.ReadFile(wpCLIPath); err == nil && sha512Hex(b) == wpCLISHA512 {
-		return wpCLIPath, nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, wpCLIURL, nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("User-Agent", "layte-panel")
-	resp, err := w.client.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("download WP-CLI: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("download WP-CLI: HTTP %d", resp.StatusCode)
-	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-	if err != nil {
-		return "", fmt.Errorf("download WP-CLI: %w", err)
-	}
-	if got := sha512Hex(b); got != wpCLISHA512 {
-		return "", fmt.Errorf("WP-CLI checksum mismatch (got %s…); refusing to use it", got[:16])
-	}
-	if err := w.fs.MkdirAll("/usr/local/lib/layte", 0o755); err != nil {
-		return "", err
-	}
-	if err := w.fs.WriteFileAtomic(wpCLIPath, b, 0o644); err != nil {
-		return "", err
-	}
-	return wpCLIPath, nil
-}
-
-func sha512Hex(b []byte) string {
-	sum := sha512.Sum512(b)
-	return hex.EncodeToString(sum[:])
-}
+var wpCLI = pinned{name: "WP-CLI", url: wpCLIURL, path: wpCLIPath, sum: wpCLISHA512}
 
 type WPInstallParams struct {
 	Domain        string `json:"domain"`
@@ -174,19 +123,6 @@ func lastLines(s string, n int) string {
 		lines = lines[len(lines)-n:]
 	}
 	return strings.Join(lines, " | ")
-}
-
-// devWPCLI is the dev/test stand-in: no download, a stub file.
-type devWPCLI struct{ fs system.FS }
-
-func (w devWPCLI) Ensure(ctx context.Context) (string, error) {
-	if err := w.fs.MkdirAll("/usr/local/lib/layte", 0o755); err != nil {
-		return "", err
-	}
-	if ok, _ := w.fs.Exists(wpCLIPath); !ok {
-		w.fs.WriteFileAtomic(wpCLIPath, []byte("<?php // dev stub for wp-cli\n"), 0o644)
-	}
-	return wpCLIPath, nil
 }
 
 // fakeWP mirrors what WP-CLI would create, for dev mode.
