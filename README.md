@@ -62,7 +62,7 @@ Every site gets its own Linux user, folder and nginx config (PHP sites also thei
 | ![Updates](docs/screenshots/updates.png) Updates: preview first, then install | ![Services](docs/screenshots/services.png) Services: reload or restart, after the config test |
 | ![Users](docs/screenshots/users.png) Site logins: limits, password, 2FA and usage | ![A site login's view](docs/screenshots/site-login.png) A site login sees only its sites, with its plan in the sidebar |
 | ![Database tab](docs/screenshots/site-database.png) A site's databases: create, export, import, switch | ![Account](docs/screenshots/account.png) Your own account: password, 2FA, sessions |
-| ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) Dark mode | |
+| ![Laravel App tab](docs/screenshots/laravel-app.png) A Laravel site's App tab: deploy from Git, roll back | ![Dashboard in dark mode](docs/screenshots/dashboard-dark.png) Dark mode |
 
 *Demo data. The screenshots are generated with `cd web && npm run screenshots`.*
 
