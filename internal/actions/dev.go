@@ -314,11 +314,24 @@ func fakeDeploy(root system.FS, c system.Cmd) error {
 	switch {
 	case slices.Contains(c.Args, "clone"):
 		dir := c.Args[len(c.Args)-1]
+		project, _, _ := strings.Cut(dir, "/"+releasesDir+"/")
+		if ok, _ := root.Exists(project + "/artisan"); ok { // a Laravel site: the repository has one too
+			if err := errors.Join(
+				write(dir+"/artisan", "#!/usr/bin/env php\n<?php // fake Laravel (dev mode)\n"),
+				write(dir+"/composer.json", "{}\n"),
+				write(dir+"/public/index.php", "<?php // Built from Git\n"),
+				write(dir+"/storage/logs/.gitkeep", "")); err != nil {
+				return err
+			}
+		}
 		return errors.Join(
 			write(dir+"/package.json", `{"name":"demo","scripts":{"build":"vite build","start":"node server.js"}}`+"\n"),
 			write(dir+"/.git/HEAD", "ref: refs/heads/main\n"),
 			write(dir+"/.git/refs/heads/main", fmt.Sprintf("%x\n", sha1.Sum([]byte(time.Now().String())))))
 	case len(c.Args) > 1 && slices.Equal(c.Args[len(c.Args)-2:], []string{"run", "build"}):
+		if ok, _ := root.Exists(c.Dir + "/artisan"); ok {
+			return write(c.Dir+"/"+laravelAssets, "{}\n")
+		}
 		return write(c.Dir+"/dist/index.html", "<!doctype html><title>Demo</title><h1>Built from Git</h1>\n")
 	}
 	return nil

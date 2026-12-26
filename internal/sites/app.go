@@ -142,7 +142,7 @@ func appFailure(j *jobs.Job, res actions.AppResult) error {
 	return errors.New(res.Reason)
 }
 
-// requireApp: the site is a static or Node.js site Layte runs, and idle.
+// requireApp: the site is of one of these types, Layte runs it, and it is idle.
 func (s *Service) requireApp(site store.Site, kinds ...string) error {
 	if !slices.Contains(kinds, site.Kind) {
 		return badRequest("%s is not a %s site", site.Domain, strings.Join(kinds, " or "))
@@ -161,8 +161,8 @@ func requirePHP(site store.Site) error {
 // AppStatus is how the site's app is doing now.
 func (s *Service) AppStatus(ctx context.Context, actor agent.Actor, site store.Site) (actions.AppStatus, error) {
 	var st actions.AppStatus
-	if site.UsesPHP() {
-		return st, badRequest("%s is not a static or Node.js site", site.Domain)
+	if !slices.Contains(gitKinds, site.Kind) {
+		return st, badRequest("%s is not a static, Node.js or Laravel site", site.Domain)
 	}
 	if err := s.Agent.Call(ctx, "app.status", actor, appStatusParams(site), &st); err != nil {
 		return st, err

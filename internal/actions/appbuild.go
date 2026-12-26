@@ -47,6 +47,7 @@ type build struct {
 	node    string // version
 	limited bool   // in the login's slice
 	setup   string // a package.json script to run last ("" = none)
+	php     string // Laravel: the site's PHP version, for build tools that call php
 }
 
 // serverMemoryMB is the server's RAM: in all, and what programs could still get.
@@ -73,9 +74,17 @@ func (d Deps) buildMemoryMB() int { return max(d.spareMemoryMB(), minBuildMB) }
 
 // runBuild runs node with args in the project's folder.
 func (d Deps) runBuild(ctx context.Context, b build, env []string, args ...string) (AppResult, error) {
+	vars := appEnv(b.site, b.node)
+	if b.php != "" {
+		for i, v := range vars {
+			if p, ok := strings.CutPrefix(v, "PATH="); ok {
+				vars[i] = "PATH=" + phpDir(b.php) + ":" + p
+			}
+		}
+	}
 	return d.runInSandbox(ctx, sandboxRun{
 		site: b.site, unit: buildUnit, dir: b.dir, limited: b.limited, timeout: AppBuildTimeout, memoryMB: d.buildMemoryMB(),
-		env: append(appEnv(b.site, b.node), env...), props: []string{"EnvironmentFile=-" + appEnvPath(b.site.Domain)},
+		env: append(vars, env...), props: []string{"EnvironmentFile=-" + appEnvPath(b.site.Domain)},
 	}, append([]string{nodeBin(b.node)}, args...)...)
 }
 

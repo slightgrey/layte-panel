@@ -137,3 +137,59 @@ func TestDeployStaticSite(t *testing.T) {
 		}
 	}
 }
+
+func TestDeployLaravelSite(t *testing.T) {
+	env, admin, deps := siteEnv(t)
+	id := makeSite(t, admin, map[string]any{"domain": "l.test", "kind": "laravel", "php_version": "8.3"})
+	c := env.siteUser(t, "client", id) // the site's own login may do all of it
+	site := fmt.Sprintf("/api/v1/sites/%d", id)
+	for name, req := range map[string]map[string]any{
+		"setup script": {"repo": "https://github.com/a/b", "setup": "x"}, "build folder": {"repo": "https://github.com/a/b", "output": "dist"},
+	} {
+		if st, _ := c.do("PUT", site+"/app/source", req); st != 400 {
+			t.Errorf("%s: %d", name, st)
+		}
+	}
+	// What is only for Node.js and static sites stays that way.
+	for path, body := range map[string]any{"/app/variables": map[string]any{"set": map[string]string{"A": "b"}}, "/app": map[string]any{"spa": true}} {
+		if st, _ := c.do("PUT", site+path, body); st != 400 {
+			t.Errorf("PUT %s: %d", path, st)
+		}
+	}
+	if st, _ := c.do("POST", site+"/app/deploy-key", nil); st != 200 {
+		t.Errorf("deploy key: %d", st)
+	}
+	if st, s := c.do("GET", site+"/app", nil); st != 200 || s["deploy_key"] == nil || s["build_memory_mb"] == nil {
+		t.Errorf("status: %d %v", st, s)
+	}
+	if st, _ := c.do("PUT", site+"/app/source", map[string]any{"repo": "git@github.com:a/b.git"}); st != 200 {
+		t.Fatal(st)
+	}
+	index := func() string {
+		b, _ := deps.FS.ReadFile("/home/ltest/l.test/public/index.php")
+		return string(b)
+	}
+	dotenv, _ := deps.FS.ReadFile("/home/ltest/l.test/.env")
+	if job := runJob(t, c, "POST", site+"/app/deploy", nil); job["status"] != "succeeded" {
+		t.Fatal(job)
+	}
+	app := deploySite(t, c, id)
+	if cur := app["current"].(map[string]any); !strings.Contains(index(), "Built from Git") || cur["commit"] == nil || cur["dir"] != nil || app["can_roll_back"] != true {
+		t.Errorf("live: %q %v", index(), app)
+	}
+	if after, _ := deps.FS.ReadFile("/home/ltest/l.test/.env"); string(after) != string(dotenv) || len(after) == 0 {
+		t.Errorf(".env changed:\n%s", after)
+	}
+	if left, _ := deps.FS.Glob("/home/ltest/l.test/releases/2*"); len(left) != 0 {
+		t.Errorf("left behind: %v", left)
+	}
+	if job := runJob(t, c, "POST", site+"/app/rollback", nil); job["status"] != "succeeded" || strings.Contains(index(), "Built from Git") {
+		t.Errorf("rolled back: %v %q", job, index())
+	}
+	if job := runJob(t, admin, "DELETE", site, map[string]any{"confirm_domain": "l.test", "remove_files": true}); job["status"] != "succeeded" {
+		t.Fatal(job)
+	}
+	if exists(t, deps.FS, "/etc/layte/deploy/l.test") {
+		t.Error("the deploy key outlives the site")
+	}
+}

@@ -156,3 +156,29 @@ it("asks for the variables of a Shopify app", async () => {
   await userEvent.click(screen.getAllByRole("button", { name: "Save and restart" })[1]!);
   expect(sent().body).toEqual({ set: { SHOPIFY_APP_URL: "https://app.example.com" } });
 });
+
+it("deploys a Laravel site after saying what the first deploy replaces", async () => {
+  const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  const app = { repo: "https://github.com/a/b.git", current: {}, previous: {} };
+  const sent = renderPage({ state: "", variables: [] }, { kind: "laravel", php_version: "8.4", app });
+  expect(await screen.findByText(/PHP packages \(Composer\)/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("Setup script")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Build folder")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "App" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(ask.mock.calls[0]![0]).toContain(".env and storage/ stay");
+  expect(sent()).toBeUndefined();
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(sent().url).toMatch(/\/sites\/7\/app\/deploy$/);
+});
+
+it("warns that Laravel's assets won't fit, and that migrations aren't rolled back", async () => {
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const app = { repo: "https://github.com/a/b.git", can_roll_back: true, current: { commit: "abcdef1234567" }, previous: {} };
+  renderPage({ build_memory_mb: 256 }, { kind: "laravel", php_version: "8.4", app });
+  expect(await screen.findByText(/too little RAM now to build assets/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(ask.mock.calls[0]![0]).toContain("about 256 MB");
+  await userEvent.click(screen.getByRole("button", { name: "Roll back" }));
+  expect(ask.mock.calls[1]![0]).toContain("migrations aren't undone");
+});

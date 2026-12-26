@@ -28,16 +28,17 @@ const (
 
 // Request is one operation. Root is the jail; Path/To are relative to it.
 type Request struct {
-	Op       string `json:"op"` // list | read | write | mkdir | delete | rename | stat | unpack
-	Root     string `json:"root"`
-	Path     string `json:"path"`
-	To       string `json:"to,omitempty"`      // rename: new name; unpack: folder
-	Offset   int64  `json:"offset,omitempty"`  // read/write position
-	Length   int    `json:"length,omitempty"`  // read size
-	Chunk    []byte `json:"chunk,omitempty"`   // write data (JSON: base64)
-	Final    bool   `json:"final,omitempty"`   // write: last chunk, move into place
-	Private  bool   `json:"private,omitempty"` // write: a new file only its owner can read (0600)
-	ReadOnly bool   `json:"read_only,omitempty"`
+	Op       string   `json:"op"` // list | read | write | mkdir | delete | rename | stat | unpack | swap
+	Root     string   `json:"root"`
+	Path     string   `json:"path"`
+	To       string   `json:"to,omitempty"`      // rename: new name; unpack: folder; swap: where the replaced files go
+	Offset   int64    `json:"offset,omitempty"`  // read/write position
+	Length   int      `json:"length,omitempty"`  // read size
+	Chunk    []byte   `json:"chunk,omitempty"`   // write data (JSON: base64)
+	Final    bool     `json:"final,omitempty"`   // write: last chunk, move into place
+	Private  bool     `json:"private,omitempty"` // write: a new file only its owner can read (0600)
+	Keep     []string `json:"keep,omitempty"`    // swap: names it leaves alone
+	ReadOnly bool     `json:"read_only,omitempty"`
 }
 
 // Entry is one directory item.
@@ -60,7 +61,7 @@ type Response struct {
 	Error   string  `json:"error,omitempty"`
 }
 
-var writeOps = map[string]bool{"write": true, "mkdir": true, "delete": true, "rename": true, "unpack": true}
+var writeOps = map[string]bool{"write": true, "mkdir": true, "delete": true, "rename": true, "unpack": true, "swap": true}
 
 // CleanPath validates a path relative to the jail: no absolute paths, no
 // "..", no NUL. "" and "." mean the jail itself.
@@ -135,6 +136,12 @@ func do(req Request) (Response, error) {
 			return Response{}, err
 		}
 		return unpack(root, p, to, defaultUnpackLimits)
+	case "swap":
+		to, err := CleanPath(req.To)
+		if err != nil {
+			return Response{}, err
+		}
+		return swap(root, p, to, req.Keep)
 	case "rename":
 		to, err := CleanPath(req.To)
 		if err != nil {

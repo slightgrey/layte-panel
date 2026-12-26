@@ -562,10 +562,13 @@ func (s *Service) Delete(ctx context.Context, actor agent.Actor, site store.Site
 				j.Log("Warning: revoking failed (%v); the certificate will simply expire.", err)
 			}
 		}
-		if !site.UsesPHP() {
-			if site.Kind == templates.KindNode {
+		if slices.Contains(gitKinds, site.Kind) {
+			switch site.Kind {
+			case templates.KindNode:
 				j.Step("Stop the app and remove its service")
-			} else {
+			case templates.KindLaravel:
+				j.Step("Remove its deploy key")
+			default:
 				j.Step("Remove its variables and deploy key")
 			}
 			if err := s.longCall(ctx, 2*time.Minute, "app.remove", actor, appRef(site), nil); err != nil {

@@ -58,7 +58,7 @@ export const siteTypes: TypeInfo[] = [
       <>
         Edit the code and <code className={mono}>.env</code> on the Files & SFTP tab; both are outside the folder visitors can reach
       </>,
-      "For a project you already have, choose PHP and upload it",
+      "For a project you already have, deploy it from Git on the App tab",
     ],
   },
   {

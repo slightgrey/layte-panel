@@ -19,7 +19,7 @@ export const filesLabel = (site: Site) => (site.managed || site.adopted ? "Files
 
 const tabs: { label: string; path: string; icon: LucideIcon; show?: (site: Site) => boolean; labelFor?: (site: Site) => string }[] = [
   { label: "Overview", path: "", icon: LayoutGrid },
-  { label: "App", path: "app", icon: AppWindow, show: (site) => !usesPHP(site) },
+  { label: "App", path: "app", icon: AppWindow, show: (site) => !usesPHP(site) || site.kind === "laravel" },
   { label: "SSL", path: "ssl", icon: ShieldCheck },
   { label: "Database", path: "database", icon: Database },
   { label: "Cron", path: "cron", icon: Clock },

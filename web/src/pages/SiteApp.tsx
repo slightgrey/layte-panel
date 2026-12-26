@@ -21,7 +21,7 @@ import { FormError } from "./AuthShell";
 
 const mono = "font-mono text-xs";
 
-/** /sites/:id/app: static and Node.js sites. */
+/** /sites/:id/app: static, Node.js and Laravel sites. */
 export function SiteAppPage() {
   return (
     <SiteShell title="App">
@@ -30,17 +30,52 @@ export function SiteAppPage() {
           <NodeApp site={site} />
         ) : site.kind === "static" ? (
           <StaticSettings key={String(site.app.spa)} site={site} />
+        ) : site.kind === "laravel" ? (
+          <LaravelApp site={site} />
         ) : (
           <Card>
             <CardContent className="pt-6">
               <EmptyState icon={AppWindow} title="This site runs on PHP">
-                The App tab is for static and Node.js sites.
+                The App tab is for static, Node.js and Laravel sites.
               </EmptyState>
             </CardContent>
           </Card>
         )
       }
     </SiteShell>
+  );
+}
+
+function LaravelApp({ site }: { site: Site }) {
+  const status = useAppStatus(site.id, site.status === "active");
+  return (
+    <>
+      <DeployCard site={site} status={status.data} />
+      <Card>
+        <CardHeader>
+          <CardTitle>What a deploy changes</CardTitle>
+          <Link to={`/sites/${site.id}/files`} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+            <FolderOpen className="size-4" /> Open the site's folder
+          </Link>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
+          <p>
+            <span className="font-medium text-foreground">Stays:</span> <code className={mono}>.env</code>, <code className={mono}>storage/</code> with its uploads
+            and logs, and the data in the database. Settings your project needs go into <code className={mono}>.env</code> here, not into the repository.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Is replaced:</span> everything else that is in the repository, such as <code className={mono}>app/</code> and{" "}
+            <code className={mono}>public/</code>. Keep uploads in <code className={mono}>storage/app/public</code>: files saved straight into{" "}
+            <code className={mono}>public/</code> are gone after a deploy.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Database:</span> new migrations run on each deploy, and Roll back doesn't undo them. The first deploy also
+            clears away the empty tables of the project Layte created, unless anything is stored in them. Visitors see Laravel's maintenance page for a few
+            seconds.
+          </p>
+        </CardContent>
+      </Card>
+    </>
   );
 }
 

@@ -130,6 +130,8 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("wp.install", false, 5*time.Minute, d.wpInstall),
 		agent.Def("laravel.install", false, 10*time.Minute, d.laravelInstall),
 		agent.Def("laravel.set_url", false, time.Minute, d.laravelSetURL),
+		agent.Def("laravel.build", false, AppBuildTimeout, d.laravelBuild),
+		agent.Def("laravel.deploy", false, LaravelDeployTimeout, d.laravelDeploy),
 		agent.Def("wp.set_url", false, time.Minute, d.wpSetURL),
 		agent.Def("wp.login_token", false, time.Minute, d.wpLoginToken),
 		agent.Def("wp.debug_set", false, 2*time.Minute, d.wpDebugSet),
