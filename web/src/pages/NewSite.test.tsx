@@ -13,6 +13,7 @@ function renderForm(versions = ["8.2", "8.3"]) {
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     if (init?.method === "POST") return json({ job_id: "j", site_id: 1 }, 202);
     if (String(url).includes("/node/versions")) return json({ versions: ["24", "22"].map((major) => ({ major, version: `${major}.1.0`, eol: "2028-04-30" })) });
+    if (String(url).includes("/system/info")) return json({ cpus: 1, load: [0, 0, 0], memory: { total: 957 * 2 ** 20, available: 345 * 2 ** 20, used: 612 * 2 ** 20 } });
     return json(String(url).includes("/php/versions") ? { versions } : {});
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -65,7 +66,11 @@ describe("NewSitePage", () => {
 
   it("creates a static site without PHP or a database", async () => {
     const sent = renderForm([]); // works on a server without PHP
+    expect(screen.queryByText(/for a build|can use about/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /^Static/ }));
+    // The server's RAM against what a build takes, before anything is created.
+    expect(await screen.findByText("345 MB free of 957 MB")).toBeInTheDocument();
+    expect(screen.getByText("217 MB")).toBeInTheDocument();
     expect(screen.queryByLabelText("PHP version")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /MySQL database/ })).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Domain"), "example.com");

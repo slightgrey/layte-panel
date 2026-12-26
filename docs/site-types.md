@@ -67,7 +67,7 @@ Your app is in `/home/<user>/<domain>/app/`, outside the web root. It listens on
 3. Press **Install packages and restart**. Layte installs exactly what `package-lock.json` says, if there is one. Tick **Also run the build script** for projects that need `npm run build`.
 4. If your project doesn't start with the `start` script of `package.json`, change the start command: another script's name, or a file such as `dist/main.js`.
 
-**Building needs RAM.** Next.js and similar tools can need far more than the running app. A build may use what the server can spare at that moment, and one build runs at a time. If it needs more, it is stopped, the message says so, and the running app isn't restarted. Then build on your own computer and upload the result.
+**Building needs RAM**, far more than the running app: see [RAM for a build](#ram-for-a-build).
 
 ### How it runs
 - A service of its own (`layte-app-<domain>.service`) runs the app as the site's Linux user. It starts with the server and restarts after a crash. After 5 crashes in 2 minutes it stays stopped; the App tab shows why.
@@ -106,7 +106,23 @@ You start each deploy yourself; pushing to the repository doesn't. Addresses wit
 - **Setup script** (Node.js): a script from `package.json` that runs after the build and before the new version starts, like database migrations.
 - **Variables:** the build can read the site's variables. In a static site, whatever the build puts into the files can be read by every visitor.
 - **Files your app writes** (uploads, an SQLite database) don't belong in the project's folder: every deploy starts with a fresh one. Keep them in a folder like `/home/<user>/<domain>/data`.
-- **RAM:** a build gets what the server can spare. Installing the packages of a small Vite project alone can take more than 256 MB. If a build runs out, the site stays as it is and the message says so. Then build on your computer and upload the result.
+
+## RAM for a build
+Installing packages and building takes much more RAM than running the site. **New site** and the **App** tab show how much is free now, how much of it a build can use (128 MB stay for the server and its sites), and what builds usually take:
+
+| Project | RAM for a build |
+|---|---|
+| Small React or Vue app (Vite) | about 400 MB |
+| Small Next.js or Nuxt app | about 500 MB |
+| Small Angular app | about 600 MB |
+| Bigger projects | 1 GB or more |
+
+The first three are measured with the tools' starter projects, plus some margin. The last one is an estimate: a project with many packages or pages can need several GB.
+
+- With too little RAM for even a small build, Layte asks before it starts one.
+- One build runs at a time. If it runs out of RAM, it is stopped, the message says so, and the site stays as it is.
+- The builds of a site login also stay inside the login's RAM limit.
+- **On a small server, build on your computer and upload the result.** A static site then needs almost no RAM on the server, and a Node.js app only what it takes to run.
 
 ## Shopify
 A Shopify store always runs at Shopify; it can't be hosted here. What can run here is code that works with a store. The **Shopify** type creates a Node.js site with HTTPS ticked, and a guide on its App tab:

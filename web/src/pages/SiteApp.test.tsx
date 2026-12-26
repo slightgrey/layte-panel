@@ -33,6 +33,8 @@ const running: AppStatus = {
   exposed: false,
   variables: ["API_KEY"],
   build_memory_mb: 900,
+  total_memory_mb: 2000,
+  free_memory_mb: 1028,
 };
 
 // jsdom has none; these tests don't follow the jobs they start.
@@ -66,7 +68,8 @@ function renderPage(status: Partial<AppStatus> = {}, siteFields: object = {}) {
     </QueryClientProvider>,
   );
   return () => {
-    const call = fetchSpy.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").at(-1)!;
+    const call = fetchSpy.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").at(-1);
+    if (!call) return undefined as never; // nothing was sent
     return { method: call[1]!.method, url: String(call[0]), body: call[1]!.body ? JSON.parse(call[1]!.body as string) : undefined };
   };
 }
@@ -100,16 +103,50 @@ it("switches the single-page app option of a static site", async () => {
 it("deploys only what is saved, and shows the key for a private repository", async () => {
   const key = "ssh-ed25519 AAAA layte-app.example.com";
   const app = { ...site.app, repo: "git@github.com:a/b.git", can_roll_back: true, current: { dir: "releases/20261226113000", commit: "abcdef1234567" } };
-  const sent = renderPage({ deploy_key: key, build_memory_mb: 300 }, { app });
+  const sent = renderPage({ deploy_key: key }, { app });
   expect(await screen.findByText(key)).toBeInTheDocument();
   expect(screen.getByText(/commit abcdef1/)).toBeInTheDocument();
-  expect(screen.getByText(/about 300 MB of RAM/)).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText("Branch"), "dev");
   expect(screen.getByRole("button", { name: "Deploy" })).toBeDisabled();
   await userEvent.clear(screen.getByLabelText("Branch"));
   await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
   expect(sent()).toMatchObject({ method: "POST" });
   expect(sent().url).toMatch(/\/sites\/7\/app\/deploy$/);
+});
+
+it("shows the RAM a build can get, and asks before one that won't fit", async () => {
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const app = { ...site.app, repo: "https://github.com/a/b.git" };
+  const sent = renderPage({ build_memory_mb: 217, free_memory_mb: 345, total_memory_mb: 957 }, { app });
+  expect(await screen.findByText("345 MB free of 957 MB")).toBeInTheDocument();
+  expect(screen.getByText("217 MB")).toBeInTheDocument();
+  expect(screen.getAllByText("too little RAM")).toHaveLength(4);
+  expect(screen.getByRole("alert")).toHaveTextContent(/Build on your computer/);
+
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(ask).toHaveBeenCalledWith(expect.stringContaining("about 217 MB"));
+  expect(sent()).toBeUndefined();
+
+  // Installing alone needs less: it only asks when it also builds.
+  await userEvent.click(screen.getByRole("checkbox", { name: /Also run the build script/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Install packages, build and restart" }));
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(sent()).toBeUndefined();
+  ask.mockReturnValue(true);
+  await userEvent.click(screen.getByRole("button", { name: "Install packages, build and restart" }));
+  expect(sent()).toMatchObject({ method: "POST", body: { build: true } });
+});
+
+it("doesn't ask when a build fits, and hides the server's RAM from site logins", async () => {
+  const ask = vi.spyOn(window, "confirm");
+  const app = { ...site.app, repo: "https://github.com/a/b.git" };
+  const sent = renderPage({ build_memory_mb: 450, free_memory_mb: 0, total_memory_mb: 0, plan_memory_mb: 512 }, { app });
+  expect(await screen.findByText("should fit")).toBeInTheDocument();
+  expect(screen.getByText(/limit is 512 MB/)).toBeInTheDocument();
+  expect(screen.queryByText(/free of/)).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Deploy" }));
+  expect(ask).not.toHaveBeenCalled();
+  expect(sent().url).toMatch(/\/app\/deploy$/);
 });
 
 it("asks for the variables of a Shopify app", async () => {

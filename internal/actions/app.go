@@ -381,8 +381,14 @@ type AppStatus struct {
 	Variables []string `json:"variables"`
 	// DeployKey is the site's public deploy key ("" = not made yet).
 	DeployKey string `json:"deploy_key,omitempty"`
-	// BuildMemoryMB is the RAM a build could use now.
+	// BuildMemoryMB is the RAM the server can spare for a build now;
+	// TotalMemoryMB and FreeMemoryMB are the server's.
 	BuildMemoryMB int `json:"build_memory_mb"`
+	TotalMemoryMB int `json:"total_memory_mb"`
+	FreeMemoryMB  int `json:"free_memory_mb"`
+	// PlanMemoryMB is the RAM limit of the site's login, which its builds
+	// share with its sites (0 = no limit). serve fills it in.
+	PlanMemoryMB int `json:"plan_memory_mb,omitempty"`
 }
 
 // AppStatusParams: Port as in AppParams; app.status takes 0 for a static
@@ -446,7 +452,8 @@ func (d Deps) appStatus(ctx context.Context, _ agent.Actor, p AppStatusParams) (
 		st.Variables = append(st.Variables, name)
 	}
 	slices.Sort(st.Variables)
-	st.DeployKey, st.BuildMemoryMB = d.publicDeployKey(p.Domain), d.buildMemoryMB()
+	st.DeployKey, st.BuildMemoryMB = d.publicDeployKey(p.Domain), d.spareMemoryMB()
+	st.TotalMemoryMB, st.FreeMemoryMB = d.serverMemoryMB()
 	if st.State == "active" {
 		st.HTTPStatus, _ = d.appAnswers(ctx, p.Domain, p.Port)
 		st.Exposed = d.listensEverywhere(p.Port)

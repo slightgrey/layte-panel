@@ -5,8 +5,10 @@ import { defaultNode, useNodeVersions } from "@/api/app";
 import { useMe } from "@/api/auth";
 import { useCreateSite, usePHPVersions, useSite } from "@/api/sites";
 import { useCertificates } from "@/api/ssl";
+import { useSystemInfo } from "@/api/system";
 import type { SetupLink } from "@/api/types";
 import { useCreateUser } from "@/api/users";
+import { BuildRamCheck, serverBuildRam } from "@/components/BuildRamCheck";
 import { defaultLimits, LimitsFields, limitsBody } from "@/components/PanelLoginCard";
 import type { Preset } from "@/components/ShopifyGuide";
 import { type SiteType, SiteTypePicker } from "@/components/SiteTypePicker";
@@ -58,6 +60,7 @@ export function NewSitePage() {
   const nodeApp = type === "node" || type === "shopify";
   const usesPhp = type !== "static" && !nodeApp;
   const node = useNodeVersions(nodeApp);
+  const server = useSystemInfo(isAdmin && !usesPhp); // site logins see the RAM check on the App tab
   const [preset, setPreset] = useState<Preset>("shopify-app");
   const [nodeVersion, setNodeVersion] = useState(defaultNode);
   const [title, setTitle] = useState("");
@@ -147,6 +150,13 @@ export function NewSitePage() {
                     <option value="hydrogen">A Hydrogen storefront</option>
                   </Select>
                 </Field>
+              </div>
+            )}
+            {!usesPhp && server.data?.memory && (
+              <div className="mt-4 flex flex-col gap-2">
+                <p className="eyebrow">Can this server build it?</p>
+                <BuildRamCheck ram={serverBuildRam(server.data)} />
+                <p className="text-xs text-muted-foreground">Only building needs this much. You can always build on your computer and upload the result.</p>
               </div>
             )}
           </CardContent>
