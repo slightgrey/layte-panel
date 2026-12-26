@@ -253,6 +253,10 @@ async function main() {
   console.log("  saved docs/screenshots/site-login.png");
   await lctx.close();
 
+  // The Database tab, with a spare database next to the site's own.
+  await call("POST", "/api/v1/databases", { name: "demoexamplecom_staging", site_id: site.site_id });
+  await shot("site-database", `/sites/${site.site_id}/database`, "Switch to another database");
+
   // Users: the table, one login opened (limits, actions, usage).
   await page.goto("/users");
   await page.getByText("democlient").first().waitFor({ timeout: 30000 });
