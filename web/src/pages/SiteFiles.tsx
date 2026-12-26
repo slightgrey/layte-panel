@@ -36,12 +36,20 @@ export function SiteFilesPage() {
   const [renaming, setRenaming] = useState<FileEntry | null>(null);
   const [newFolder, setNewFolder] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ dir: string; names: Set<string> }>({ dir, names: new Set() });
+  // Only what is in the folder on screen: names go when the folder or its files change.
+  const entries = files.data?.entries ?? [];
+  const selected = picked.dir === dir ? entries.filter((e) => picked.names.has(e.name)).map((e) => e.name) : [];
+  const isSelected = new Set(selected);
+  const allSelected = entries.length > 0 && selected.length === entries.length;
+  const select = (names: string[]) => setPicked({ dir, names: new Set(names) });
+  const toggle = (name: string, on: boolean) => select(on ? [...selected, name] : selected.filter((n) => n !== name));
 
   const go = (p: string) => setParams(p ? { path: p } : { path: "" });
   const crumbs = dir.split("/").filter(Boolean);
   const atRoot = crumbs.length === 0;
   const up = () => go(crumbs.slice(0, -1).join("/"));
-  const anyError = actions.upload.error ?? actions.remove.error ?? actions.mkdir.error ?? actions.unpack.error;
+  const anyError = actions.upload.error ?? actions.remove.error ?? actions.mkdir.error ?? actions.unpack.error ?? actions.zip.error ?? actions.removeMany.error;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -100,6 +108,34 @@ export function SiteFilesPage() {
 
       <Card>
         <CardContent className="pt-4">
+          {selected.length > 0 && (
+            <div role="toolbar" aria-label="Selected files" className="mb-3 flex flex-wrap items-center gap-2 rounded-[12px] bg-background p-2 shadow-inset">
+              <span className="px-2 text-sm font-medium" aria-live="polite">
+                {selected.length} selected
+              </span>
+              <Button size="sm" disabled={actions.zip.isPending} onClick={() => actions.zip.mutate({ dir, names: allSelected ? [] : selected })}>
+                <FileArchive /> {actions.zip.isPending ? "Preparing…" : "Download .zip"}
+              </Button>
+              {!readOnly && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  disabled={actions.removeMany.isPending}
+                  onClick={() => {
+                    const list = selected.slice(0, 10).join("\n") + (selected.length > 10 ? `\n… and ${selected.length - 10} more` : "");
+                    if (confirm(`Delete ${selected.length} item${selected.length > 1 ? "s" : ""}, and everything in the folders among them?\n\n${list}`))
+                      actions.removeMany.mutate(selected.map((n) => join(dir, n)));
+                  }}
+                >
+                  <Trash2 /> {actions.removeMany.isPending ? "Deleting…" : "Delete"}
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => select([])}>
+                Clear
+              </Button>
+            </div>
+          )}
           {files.isPending ? (
             <Spinner />
           ) : files.error ? (
@@ -113,6 +149,14 @@ export function SiteFilesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8 pr-0">
+                    <Tick
+                      label="Select all"
+                      checked={allSelected}
+                      some={selected.length > 0 && !allSelected}
+                      onChange={(on) => select(on ? entries.map((e) => e.name) : [])}
+                    />
+                  </TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead className="text-right">Size</TableHead>
                   <TableHead>Modified</TableHead>
@@ -122,15 +166,19 @@ export function SiteFilesPage() {
               <TableBody>
                 {!atRoot && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-1.5">
+                    <TableCell colSpan={5} className="py-1.5">
                       <ParentRow onClick={up} />
                     </TableCell>
                   </TableRow>
                 )}
-                {files.data.entries.map((e) => {
+                {entries.map((e) => {
                   const p = join(dir, e.name);
+                  const on = isSelected.has(e.name);
                   return (
-                    <TableRow key={e.name}>
+                    <TableRow key={e.name} className={on ? "bg-primary/10" : undefined}>
+                      <TableCell className="w-8 pr-0">
+                        <Tick label={`Select ${e.name}`} checked={on} onChange={(v) => toggle(e.name, v)} />
+                      </TableCell>
                       <TableCell>
                         {e.type === "dir" ? (
                           <button className="flex items-center gap-2 font-medium hover:underline" onClick={() => go(p)}>
@@ -217,6 +265,23 @@ export function SiteFilesPage() {
       />
       {site.data && (site.data.managed || site.data.adopted) && site.data.system_user && <SFTPCard site={site.data} />}
     </div>
+  );
+}
+
+/** A tick box in the list; `some` shows the "part of it" dash. */
+function Tick({ label, checked, some = false, onChange }: { label: string; checked: boolean; some?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      title={label}
+      className="block size-4 cursor-pointer accent-[var(--primary)]"
+      checked={checked}
+      ref={(el) => {
+        if (el) el.indeterminate = some; // only settable from code
+      }}
+      onChange={(e) => onChange(e.target.checked)}
+    />
   );
 }
 

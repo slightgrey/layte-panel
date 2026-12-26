@@ -86,10 +86,13 @@ type FSParams struct {
 	Chunk    []byte `json:"chunk,omitempty"`
 	Final    bool   `json:"final,omitempty"`
 	Area     string `json:"area,omitempty"` // "" (web files) or "data"
+	// pack: see fileops.Request
+	Names []string        `json:"names,omitempty"`
+	From  *fileops.Cursor `json:"from,omitempty"`
 }
 
 var (
-	readOps  = []string{"list", "read", "stat"}
+	readOps  = []string{"list", "read", "stat", "pack"}
 	writeOps = []string{"write", "mkdir", "delete", "rename"}
 	// Imported web roots must live in a normal web folder.
 	webRootPrefixes = []string{"/var/www/", "/srv/", "/home/", "/opt/", "/usr/share/nginx/"}
@@ -125,6 +128,9 @@ func (p FSParams) validate(ops []string) error {
 		if _, err := fileops.CleanPath(p.To); err != nil {
 			return err
 		}
+	}
+	if err := fileops.ValidNames(p.Names); err != nil {
+		return err
 	}
 	if len(p.Chunk) > fileops.MaxChunk || p.Offset < 0 {
 		return errors.New("invalid chunk")
@@ -200,7 +206,7 @@ func (d Deps) fsDo(ctx context.Context, p FSParams) (any, error) {
 	}
 	resp, err := d.FileOps.Run(ctx, as, fileops.Request{
 		Op: p.Op, Root: root, Path: p.Path, To: p.To, Offset: p.Offset, Length: p.Length,
-		Chunk: p.Chunk, Final: p.Final, ReadOnly: readOnly,
+		Chunk: p.Chunk, Final: p.Final, Names: p.Names, From: p.From, ReadOnly: readOnly,
 	})
 	if err != nil {
 		return nil, err

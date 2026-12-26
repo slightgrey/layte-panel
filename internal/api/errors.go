@@ -31,7 +31,11 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 
 // decodeJSON reads a small JSON body into dst and rejects unknown fields.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	return decodeJSONMax(w, r, 64<<10, dst)
+}
+
+func decodeJSONMax(w http.ResponseWriter, r *http.Request, limit int64, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
