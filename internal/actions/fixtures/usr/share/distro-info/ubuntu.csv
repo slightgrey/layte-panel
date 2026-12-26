@@ -1,0 +1,5 @@
+version,codename,series,created,release,eol,eol-server,eol-esm,eol-legacy
+22.04 LTS,Jammy Jellyfish,jammy,2021-10-14,2022-04-21,2027-06-01,2027-06-01,2032-04-21,2037-04-30
+24.04 LTS,Noble Numbat,noble,2023-10-12,2024-04-25,2029-05-31,2029-05-31,2034-04-25,2039-04-28
+25.10,Questing Quokka,questing,2025-04-17,2025-10-09,2026-07-09
+26.04 LTS,Resolute Raccoon,resolute,2025-10-09,2026-04-23,2031-05-29,2031-05-29,2036-04-23,2041-04-30

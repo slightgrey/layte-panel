@@ -126,6 +126,8 @@ export interface Version {
   installed: boolean;
   version?: string;
   error?: string;
+  /** Who ships its security updates, and until when ("2029-05-31"). Only MySQL from Ubuntu for now. */
+  support?: { by: string; until: string };
 }
 
 export interface Package {
