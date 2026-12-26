@@ -81,12 +81,13 @@ var siteAccountRoutes = map[string]string{
 
 	"GET /api/v1/account":                  "account",
 	"GET /api/v1/account/usage":            "account",
-	"PATCH /api/v1/account":                "account",
-	"POST /api/v1/account/password":        "limitedAccount",
-	"POST /api/v1/account/2fa":             "limitedAccount",
-	"POST /api/v1/account/2fa/confirm":     "limitedAccount",
-	"DELETE /api/v1/account/sessions":      "account",
-	"DELETE /api/v1/account/sessions/{id}": "account",
+	"PATCH /api/v1/account":                "ownAccount",
+	"POST /api/v1/account/password":        "limitedOwnAccount",
+	"POST /api/v1/account/2fa":             "limitedOwnAccount",
+	"POST /api/v1/account/2fa/confirm":     "limitedOwnAccount",
+	"DELETE /api/v1/account/sessions":      "ownAccount",
+	"DELETE /api/v1/account/sessions/{id}": "ownAccount",
+	"POST /api/v1/auth/switch-back":        "account", // only for an admin viewing as someone
 
 	"GET /api/v1/sites":                           "readAccount",
 	"GET /api/v1/sites/{id}":                      "readSite",

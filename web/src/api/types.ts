@@ -16,6 +16,8 @@ export interface User {
 export interface MeResponse {
   user: User;
   csrf_token: string;
+  /** Set while this admin views the panel as `user` ("Login as"). */
+  acting_admin?: string;
 }
 
 export interface LoginResponse {

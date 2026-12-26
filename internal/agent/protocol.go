@@ -19,6 +19,8 @@ const MaxMessageSize = 1 << 20 // 1 MiB
 type Actor struct {
 	UserID   int64  `json:"user_id"`
 	Username string `json:"username"`
+	// Admin is set when an admin is viewing the panel as this user.
+	Admin string `json:"admin,omitempty"`
 }
 
 // Request is what serve sends to the agent.

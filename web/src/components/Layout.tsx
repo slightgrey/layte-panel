@@ -21,6 +21,7 @@ import { formatVersion, useHealth } from "@/api/health";
 import { JobFeedbackProvider } from "@/components/JobFeedback";
 import { PlanStats, ServerStats } from "@/components/SidebarStats";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ViewingAsBar } from "@/components/ViewingAsBar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -69,29 +70,32 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <header className="sticky top-3 z-40 flex h-14 items-center justify-between gap-3 rounded-[1.25rem] bg-card/95 px-4 shadow-raised backdrop-blur md:top-5 md:px-5">
-          <Brand className="md:hidden" />
-          <PromptPath />
-          <div className="flex items-center gap-2 md:gap-3">
-            <ThemeToggle />
-            <span className="hidden rounded-full px-3 py-1 font-mono text-xs text-muted-foreground shadow-inset sm:inline" title={me.data?.user.username}>
-              {me.data?.user.display_name || me.data?.user.username || "…"}
-            </span>
-            <NavLink
-              to="/account"
-              aria-label="Account settings"
-              title="Account settings"
-              className={({ isActive }) =>
-                cn("grid size-8 place-items-center rounded-full transition-colors hover:text-foreground", isActive ? "text-primary shadow-inset" : "text-muted-foreground")
-              }
-            >
-              <Settings className="size-4" />
-            </NavLink>
-            <Button variant="ghost" size="sm" onClick={onLogout} disabled={logout.isPending} aria-label="Log out">
-              <LogOut /> <span className="hidden sm:inline">Log out</span>
-            </Button>
-          </div>
-        </header>
+        <div className="sticky top-3 z-40 flex flex-col gap-3 md:top-5">
+          <ViewingAsBar />
+          <header className="flex h-14 items-center justify-between gap-3 rounded-[1.25rem] bg-card/95 px-4 shadow-raised backdrop-blur md:px-5">
+            <Brand className="md:hidden" />
+            <PromptPath />
+            <div className="flex items-center gap-2 md:gap-3">
+              <ThemeToggle />
+              <span className="hidden rounded-full px-3 py-1 font-mono text-xs text-muted-foreground shadow-inset sm:inline" title={me.data?.user.username}>
+                {me.data?.user.display_name || me.data?.user.username || "…"}
+              </span>
+              <NavLink
+                to="/account"
+                aria-label="Account settings"
+                title="Account settings"
+                className={({ isActive }) =>
+                  cn("grid size-8 place-items-center rounded-full transition-colors hover:text-foreground", isActive ? "text-primary shadow-inset" : "text-muted-foreground")
+                }
+              >
+                <Settings className="size-4" />
+              </NavLink>
+              <Button variant="ghost" size="sm" onClick={onLogout} disabled={logout.isPending} aria-label="Log out">
+                <LogOut /> <span className="hidden sm:inline">Log out</span>
+              </Button>
+            </div>
+          </header>
+        </div>
 
         <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 md:hidden" aria-label="Main (mobile)">
           {items.map((item) => (

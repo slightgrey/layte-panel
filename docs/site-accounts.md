@@ -107,6 +107,16 @@ Adopted sites whose nginx config is still yours keep running in the shared PHP-F
 
 Deleting a main site deletes its login too.
 
+### Login as
+**Login as** (on the Users page and on the site's Panel login card) shows you the panel exactly as that login sees it, with the same menus, sites and rights. Use it to check what a client can do, or to do something for them. A bar at the top says whose view you're in; **Switch back** returns you to your own account.
+
+- You don't need their password or 2FA code, and they aren't signed out.
+- You can do what they can, and nothing more: admin pages and other sites are refused, as they would be for them.
+- Their Account page is read-only for you. Their profile, password, 2FA and sessions are theirs; to help with a lost password or phone, switch back and use the Users page.
+- The audit log names both of you: them as the user, you as the admin.
+- It works for site logins only, never for another admin.
+- Logging out while viewing logs you out completely.
+
 New admins are added on the server with `layte admin create`. An admin can change their own password and 2FA on the Account page. A locked-out admin is helped on the server with `layte admin reset-password | reset-2fa`.
 
 ## Good to know

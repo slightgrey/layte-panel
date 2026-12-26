@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, setCsrfToken } from "./client";
+import { openPage } from "@/lib/openPage";
 import type { LoginResponse, MeResponse, TOTPSetupResponse } from "./types";
 
 export const meKey = ["auth", "me"] as const;
@@ -47,6 +48,25 @@ export function useTotpSetupConfirm() {
 /** The logged-in user is an admin (site accounts only see their own sites). */
 export function useIsAdmin() {
   return useMe().data?.user.role === "admin";
+}
+
+// Both directions reload the panel, so no page, cache or open stream keeps
+// showing what the other user could see.
+
+/** POST /users/{id}/login-as: view the panel as a site login. */
+export function useLoginAs() {
+  return useMutation({
+    mutationFn: (id: number) => api<MeResponse>("POST", `/users/${id}/login-as`),
+    onSuccess: () => openPage("/sites"),
+  });
+}
+
+/** POST /auth/switch-back: be yourself again. */
+export function useSwitchBack() {
+  return useMutation({
+    mutationFn: () => api<MeResponse>("POST", "/auth/switch-back"),
+    onSuccess: () => openPage("/users"),
+  });
 }
 
 /** POST /auth/logout */

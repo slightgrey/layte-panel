@@ -33,7 +33,19 @@ const sessionKey ctxKey = 0
 
 type sessionInfo struct {
 	Session store.Session
-	User    store.User
+	// User is who the request acts as: every access check uses it.
+	User store.User
+	// Admin is the admin behind the session while they view the panel as
+	// User ("Login as"); nil otherwise.
+	Admin *store.User
+}
+
+// adminName is the admin viewing as User, for the audit log ("" = nobody).
+func (si sessionInfo) adminName() string {
+	if si.Admin == nil {
+		return ""
+	}
+	return si.Admin.Username
 }
 
 // sessionFrom returns the current request's session, if any.
@@ -78,7 +90,22 @@ func (s *server) loadSession(next http.Handler) http.Handler {
 		}
 		// context.WithValue returns a child context carrying the session;
 		// r.WithContext makes a copy of the request that uses it.
-		ctx = context.WithValue(ctx, sessionKey, sessionInfo{Session: ss, User: u})
+		si := sessionInfo{Session: ss, User: u}
+		if ss.ViewAsUserID != 0 && u.IsAdmin() {
+			// "Login as": from here on the request has the site login's rights.
+			target, err := s.Store.UserByID(ctx, ss.ViewAsUserID)
+			if err != nil || target.IsAdmin() {
+				// Never fall back to the admin's own rights by accident.
+				if err != nil && !errors.Is(err, store.ErrNotFound) {
+					s.Log.Error("load viewed user", "err", err)
+				}
+				next.ServeHTTP(w, r)
+				return
+			}
+			admin := u
+			si.User, si.Admin = target, &admin
+		}
+		ctx = context.WithValue(ctx, sessionKey, si)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

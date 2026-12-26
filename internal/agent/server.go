@@ -171,6 +171,9 @@ func (s *Server) dispatch(ctx context.Context, req Request, rerr *Error) Respons
 		return Response{ID: req.ID, Error: rerr}
 	}
 	log := s.Log.With("id", req.ID, "action", req.Action, "user", req.Actor.Username)
+	if req.Actor.Admin != "" {
+		log = log.With("admin", req.Actor.Admin)
+	}
 
 	action, ok := s.Registry.Lookup(req.Action)
 	if !ok {

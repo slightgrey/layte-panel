@@ -178,15 +178,17 @@ func New(d Deps) http.Handler {
 	mux.Handle("GET /api/v1/jobs/{id}/events", account(s.handleJobEvents))
 	mux.Handle("GET /api/v1/jobs/{id}/secret", account(s.handleJobSecret))
 	// The Account page: your own profile, password, 2FA and sessions (any role).
-	limitedAccount := func(h http.HandlerFunc) http.Handler { return s.rateLimited(s.requireAuth(h)) }
+	// Changes are refused to an admin viewing as that user (requireOwnAccount).
+	ownAccount := func(h http.HandlerFunc) http.Handler { return s.requireOwnAccount(h) }
+	limitedOwnAccount := func(h http.HandlerFunc) http.Handler { return s.rateLimited(s.requireOwnAccount(h)) }
 	mux.Handle("GET /api/v1/account", account(s.handleAccount))
 	mux.Handle("GET /api/v1/account/usage", account(s.handleAccountUsage))
-	mux.Handle("PATCH /api/v1/account", account(s.handleUpdateAccount))
-	mux.Handle("POST /api/v1/account/password", limitedAccount(s.handleChangePassword))
-	mux.Handle("POST /api/v1/account/2fa", limitedAccount(s.handleStart2FAChange))
-	mux.Handle("POST /api/v1/account/2fa/confirm", limitedAccount(s.handleConfirm2FAChange))
-	mux.Handle("DELETE /api/v1/account/sessions", account(s.handleSignOutOthers))
-	mux.Handle("DELETE /api/v1/account/sessions/{id}", account(s.handleSignOutSession))
+	mux.Handle("PATCH /api/v1/account", ownAccount(s.handleUpdateAccount))
+	mux.Handle("POST /api/v1/account/password", limitedOwnAccount(s.handleChangePassword))
+	mux.Handle("POST /api/v1/account/2fa", limitedOwnAccount(s.handleStart2FAChange))
+	mux.Handle("POST /api/v1/account/2fa/confirm", limitedOwnAccount(s.handleConfirm2FAChange))
+	mux.Handle("DELETE /api/v1/account/sessions", ownAccount(s.handleSignOutOthers))
+	mux.Handle("DELETE /api/v1/account/sessions/{id}", ownAccount(s.handleSignOutSession))
 
 	mux.Handle("GET /api/v1/quota", authed(s.handleQuotaStatus))
 	mux.Handle("POST /api/v1/quota/enable", authed(s.handleEnableQuotas))
@@ -198,6 +200,8 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /api/v1/users/{id}/password", authed(s.handleResetUserPassword))
 	mux.Handle("PUT /api/v1/users/{id}/password", authed(s.handleSetUserPassword))
 	mux.Handle("POST /api/v1/users/{id}/reset-2fa", authed(s.handleResetUser2FA))
+	mux.Handle("POST /api/v1/users/{id}/login-as", authed(s.handleLoginAs))
+	mux.Handle("POST /api/v1/auth/switch-back", account(s.handleSwitchBack))
 	mux.Handle("DELETE /api/v1/users/{id}", authed(s.handleDeleteUser))
 	mux.Handle("GET /api/v1/settings/alerts", authed(s.handleAlertSettings))
 	mux.Handle("PUT /api/v1/settings/alerts", authed(s.handleSaveAlertSettings))

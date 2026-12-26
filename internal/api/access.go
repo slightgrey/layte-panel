@@ -16,6 +16,9 @@ import (
 //     siteAuthed or account, and only for their own sites: the main site
 //     (users.site_id) and its subdomains (sites.parent_site_id).
 //
+// An admin who uses "Login as" gets exactly the site account's rights until
+// they switch back (see loadSession).
+//
 // Routes default to admin-only (authed). Opening one to site accounts is an
 // explicit choice in server.go, and TestRouteAccess checks the full list.
 
@@ -57,6 +60,19 @@ func (s *server) requireAdmin(next http.Handler) http.Handler {
 	return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isSiteUser(r) {
 			writeError(w, http.StatusForbidden, "forbidden", "only admins can do this")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+// requireOwnAccount allows any logged-in user, but not an admin viewing the
+// panel as someone else: a user's profile, password, 2FA and sessions are
+// theirs alone.
+func (s *server) requireOwnAccount(next http.Handler) http.Handler {
+	return s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if si, _ := sessionFrom(r.Context()); si.Admin != nil {
+			writeError(w, http.StatusForbidden, "viewing_as", "you're viewing the panel as "+si.User.Username+"; switch back to change account settings")
 			return
 		}
 		next.ServeHTTP(w, r)

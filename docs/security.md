@@ -59,6 +59,7 @@ The main `sshd_config` and every other login are untouched. Every change is chec
 - **Roles:** admins see everything. Site logins (see [site-accounts.md](site-accounts.md)) only reach their own site and its subdomains. Every API route is admin-only unless it is explicitly opened to site logins, and a test checks that list. Other sites' ids answer 404.
 - **Passwords:** hashed with argon2id (OWASP parameters).
 - **Site names:** a new site can't take a name that the panel is reached by, or that any nginx config on the server already serves (exact names, wildcards and regex names). nginx would otherwise send that traffic, the panel's address included, to the new site.
+- **Login as:** an admin can view the panel as a site login. It is a mark on the admin's own session, so the login's password, 2FA and sessions aren't used or changed, and the server applies that login's rights to every request. Another admin can't be viewed. The view ends if the login is deleted or the admin loses that role. The CSRF token changes in both directions, so a tab left open from before can't act as the wrong person.
 - **Account page** (gear icon, top right): anyone signed in can change their own password or move 2FA to a new device, and both need the current password. Wrong answers count towards the lockout. Either change signs out every other session. You can also see your sessions and sign out the others.
 - **2FA:** TOTP is mandatory. Codes can't be reused.
 - **Brute force:** 5 failed attempts lock the account for 15 minutes, and each IP is rate-limited on the login endpoints.
@@ -73,7 +74,7 @@ The main `sshd_config` and every other login are untouched. Every change is chec
 - **API keys:** only their SHA-256 hash is stored, and keys are read-only.
 
 ## Audit log
-Every change made through the agent (who, what, arguments with secrets redacted, result) is written to the audit log in `/var/lib/layte/layte.db`, as are API key creation and revocation and changes to the email alert settings. Read-only actions are logged to the journal (`journalctl -u layte-agent`).
+Every change made through the agent (who, what, arguments with secrets redacted, result) is written to the audit log in `/var/lib/layte/layte.db`, as are API key creation and revocation changes to the email alert settings, and an admin starting and ending **Login as**. While an admin views the panel as a site login, each entry names both. Read-only actions are logged to the journal (`journalctl -u layte-agent`).
 
 ## Recommended hardening
 - **Restrict the panel:** use `--allow-ip` (or edit `allow` lines in `layte-panel.conf`) so only your IPs can reach it, or skip the domain and use an SSH tunnel.

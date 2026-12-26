@@ -1,5 +1,6 @@
-import { Check, KeyRound, LoaderCircle, UserPlus } from "lucide-react";
+import { Check, KeyRound, LoaderCircle, LogIn, UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { useLoginAs } from "@/api/auth";
 import { useQuotaStatus } from "@/api/quota";
 import type { Account, SetupLink, Site } from "@/api/types";
 import { useCreateUser, useDeleteUser, useResetUser2FA, useResetUserPassword, useSetUserPassword, useSiteAccount, useUpdateUser } from "@/api/users";
@@ -78,9 +79,10 @@ export function AccountRow({ account: a, onLink }: { account: Account; onLink: (
   const reset2fa = useResetUser2FA();
   const del = useDeleteUser();
   const update = useUpdateUser();
+  const loginAs = useLoginAs();
   const [limits, setLimits] = useState(() => limitsForm(a));
   const dirty = JSON.stringify(limits) !== JSON.stringify(limitsForm(a));
-  const err = reset.error ?? reset2fa.error ?? del.error ?? update.error;
+  const err = reset.error ?? reset2fa.error ?? del.error ?? update.error ?? loginAs.error;
 
   return (
     <div className="flex flex-col gap-3">
@@ -133,6 +135,9 @@ export function AccountRow({ account: a, onLink }: { account: Account; onLink: (
       </form>
       <p className="-mt-1 text-xs text-muted-foreground">0 = no limit (CPU 100% = one full core; RAM is for all their PHP and cron jobs together).</p>
       <div className="flex flex-wrap items-end gap-2">
+        <Button size="sm" disabled={loginAs.isPending || loginAs.isSuccess} onClick={() => loginAs.mutate(a.id)} title={`See the panel exactly as ${a.username} does`}>
+          <LogIn /> Login as
+        </Button>
         <ChangePassword account={a} />
         <Button
           variant="outline"
