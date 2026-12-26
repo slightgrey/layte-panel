@@ -17,6 +17,8 @@ type Version struct {
 	Installed bool   `json:"installed"`
 	Version   string `json:"version,omitempty"`
 	Error     string `json:"error,omitempty"`
+	// Support is set for packages the distribution patches itself (Ubuntu's MySQL).
+	Support *Support `json:"support,omitempty"`
 }
 
 var (
@@ -47,7 +49,15 @@ func (d Deps) versions(ctx context.Context, _ agent.Actor, _ agent.NoParams) (an
 		}))
 	}
 
-	out = append(out, d.probe(ctx, "mysql", "/usr/bin/mysql", []string{"--version"}, parseMySQLVersion))
+	fromUbuntu := false
+	mysql := d.probe(ctx, "mysql", mysqlBin, []string{"--version"}, func(s string) (string, string) {
+		fromUbuntu = reUbuntuMySQL.MatchString(s)
+		return parseMySQLVersion(s)
+	})
+	if fromUbuntu {
+		mysql.Support = d.ubuntuSupport()
+	}
+	out = append(out, mysql)
 
 	certbot := d.probe(ctx, "certbot", "/usr/bin/certbot", []string{"--version"}, func(s string) (string, string) {
 		return "certbot", firstMatch(reCertbot, s)

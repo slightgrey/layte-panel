@@ -203,6 +203,18 @@ function ServicesCard({ section }: { section: Section<Service[]> }) {
   );
 }
 
+/** Distributions patch a package without changing its version number, so say it's still maintained. */
+export function SupportNote({ by, until }: { by: string; until: string }) {
+  const ended = new Date(`${until}T23:59:59Z`).getTime() < Date.now();
+  const date = new Date(until).toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+  if (ended) return <div className="text-xs text-warning">{by}'s standard security updates ended in {date}</div>;
+  return (
+    <div className="text-xs text-muted-foreground" title={`${by} adds security fixes without changing the version number`}>
+      Security updates from {by} until {date}
+    </div>
+  );
+}
+
 function VersionsCard({ section }: { section: Section<Version[]> }) {
   return (
     <Card>
@@ -216,7 +228,10 @@ function VersionsCard({ section }: { section: Section<Version[]> }) {
               <TableBody>
                 {versions.map((v) => (
                   <TableRow key={v.name}>
-                    <TableCell className="font-medium">{v.name}</TableCell>
+                    <TableCell>
+                      <div className="font-medium">{v.name}</div>
+                      {v.support && <SupportNote {...v.support} />}
+                    </TableCell>
                     <TableCell className="text-right font-mono text-xs">
                       {!v.installed ? (
                         <span className="text-muted-foreground">not installed</span>
