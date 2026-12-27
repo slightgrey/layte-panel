@@ -1,4 +1,4 @@
-import { ArrowUpCircle, Check, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { ArrowUpCircle, Check, ExternalLink, LoaderCircle, RefreshCw, Terminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { formatVersion } from "@/api/health";
@@ -181,6 +181,12 @@ function ConfirmDialog({ from, to, onClose }: { from: string; to: string; onClos
           <li>The download is checked before anything changes.</li>
           <li>If the new version doesn't start properly, {formatVersion(from)} and the panel's database are put back.</li>
         </ul>
+        <Notice icon={Terminal}>
+          <p>
+            <strong>Just in case:</strong> open a terminal, connect to your server (<code className="font-mono text-xs">ssh you@your-server</code>) and leave it
+            open. In the worst case, if the panel doesn't come back, you can check and repair it from there.
+          </p>
+        </Notice>
         <FormError message={start.error?.message} />
         <div className="flex justify-end gap-2">
           <Button variant="outline" disabled={start.isPending} onClick={onClose}>
