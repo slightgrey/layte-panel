@@ -680,3 +680,25 @@ export type AlertSettingsInput = Omit<AlertSettings, "has_smtp_password" | "has_
   smtp_password?: string;
   resend_api_key?: string;
 };
+
+/** GET /settings/panel-update: updating Layte Panel itself. */
+export interface PanelUpdate {
+  current: string;
+  /** False on a development build. */
+  supported: boolean;
+  /** What the last check found; null if not checked yet. */
+  latest: { version: string; url: string; published_at: string } | null;
+  checked_at: string | null;
+  available: boolean;
+  /** The update that is running, or how the last one ended. */
+  last: {
+    status: "running" | "succeeded" | "failed";
+    from: string;
+    to: string;
+    step?: string;
+    error?: string;
+    rolled_back?: boolean;
+    started_at: string;
+    finished_at?: string;
+  } | null;
+}

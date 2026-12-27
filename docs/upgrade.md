@@ -1,13 +1,27 @@
 # Upgrading, backups and uninstalling
 
 ## Upgrade
-Run the installer again:
+### From the panel
+**Settings → Layte Panel updates**: press **Check for updates**, then **Update to vX.Y.Z** if there is a newer version. Only admins can do this. The panel contacts GitHub only when you press one of these buttons.
+
+What happens:
+1. The release is downloaded from GitHub over HTTPS and its SHA-256 is checked. Only the latest release can be installed, and only if it is newer than yours.
+2. The installed version, its systemd units and the panel's database are copied to `/usr/local/lib/layte/update/previous` (only root can read it).
+3. The new version is installed and both services restart. The panel is away for a few seconds; your sites keep running.
+4. If the new version doesn't answer within 90 seconds, the previous one is put back, together with its database. The panel is away for that time; your sites aren't.
+
+It won't start while a job is running (creating a site, a deploy). The card shows how the last update ended; details are in `sudo journalctl -u layte-self-update`.
+
+This needs a panel that was set up by the installer and has this card. To get the first version that has it, use the installer once.
+
+### With the installer
+Run it again:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/slightgrey/layte-panel/main/deploy/install.sh | sudo bash
 ```
-It replaces the binary and the systemd units, then restarts both services. Database migrations run automatically on start.
+It replaces the binary and the systemd units, then restarts both services. Database migrations run automatically on start. Unlike an update from the panel, it doesn't go back by itself if something fails.
 
-The installer keeps:
+Both ways keep:
 - `/etc/layte/config.toml`
 - `/etc/layte/secret.key`
 - the database
@@ -38,6 +52,7 @@ This removes the panel and keeps your sites running:
 sudo systemctl disable --now layte layte-agent
 sudo rm /etc/systemd/system/layte.service /etc/systemd/system/layte-agent.service
 sudo systemctl daemon-reload
+sudo rm -rf /usr/local/lib/layte/update
 sudo rm -f /usr/local/bin/layte /etc/nginx/sites-enabled/layte-panel.conf /etc/nginx/sites-available/layte-panel.conf /etc/nginx/conf.d/layte-panel.conf
 sudo nginx -t && sudo systemctl reload nginx
 # Panel data and the system user (optional):

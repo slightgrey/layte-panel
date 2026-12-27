@@ -45,6 +45,7 @@ func runAgent(args []string) error {
 		if deps, err = actions.HostDeps(); err != nil {
 			return err
 		}
+		deps.Version = version
 	}
 
 	reg := agent.NewRegistry()

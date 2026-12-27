@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/slightgrey/layte-panel/internal/agent"
+	"github.com/slightgrey/layte-panel/internal/selfupdate"
 	"github.com/slightgrey/layte-panel/internal/system"
 )
 
@@ -35,6 +36,9 @@ type Deps struct {
 	WaitSocket func(ctx context.Context, path string) error
 	// SelfBin is this binary (cron lines of a site login call `layte cron-exec`).
 	SelfBin string
+	// Version is the running Layte Panel version, and Releases finds newer ones.
+	Version  string
+	Releases ReleaseFinder
 	// InterfaceAddrs lists the machine's IP addresses (nil = none: tests).
 	InterfaceAddrs func() ([]net.Addr, error)
 }
@@ -60,6 +64,7 @@ func HostDeps() (Deps, error) {
 		Now:            time.Now,
 		WaitSocket:     waitUnixSocket,
 		SelfBin:        self,
+		Releases:       selfupdate.NewGitHub(),
 		InterfaceAddrs: net.InterfaceAddrs,
 	}, nil
 }
@@ -72,6 +77,7 @@ func Register(reg *agent.Registry, d Deps) {
 		d.Now = time.Now
 	}
 	u := &updates{deps: d}
+	pu := &panelUpdates{deps: d}
 	reg.Register(
 		// Read-only.
 		agent.Def("system.info", true, 5*time.Second, d.systemInfo),
@@ -104,6 +110,8 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("node.info", true, 5*time.Second, d.nodeInfo),
 		agent.Def("app.status", true, 20*time.Second, d.appStatus),
 		agent.Def("object_cache.status", true, 15*time.Second, d.objectCacheStatus),
+		agent.Def("panel.update_status", true, 15*time.Second, pu.status).WithQuiet(),
+		agent.Def("panel.update_check", true, 30*time.Second, pu.check),
 
 		// Mutating (audited).
 		agent.Def("site.user_create", false, 30*time.Second, d.siteUserCreate),
@@ -171,6 +179,7 @@ func Register(reg *agent.Registry, d Deps) {
 		agent.Def("updates.install", false, 30*time.Minute, u.install),
 		agent.Def("updates.refresh", false, 5*time.Minute, u.updatesRefresh),
 		agent.Def("updates.apply", false, 45*time.Minute, u.updatesApply),
+		agent.Def("panel.update", false, time.Minute, pu.start),
 		agent.Def("site.adopt", false, 5*time.Minute, d.siteAdopt),
 		agent.Def("site.nginx_takeover", false, 5*time.Minute, d.siteNginxTakeover),
 	)

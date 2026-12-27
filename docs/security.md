@@ -83,6 +83,9 @@ The main `sshd_config` and every other login are untouched. Every change is chec
 ## Audit log
 Every change made through the agent (who, what, arguments with secrets redacted, result) is written to the audit log in `/var/lib/layte/layte.db`, as are API key creation and revocation changes to the email alert settings, and an admin starting and ending **Login as**. While an admin views the panel as a site login, each entry names both. Read-only actions are logged to the journal (`journalctl -u layte-agent`).
 
+## Updates of Layte Panel
+An admin can update the panel from **Settings**. The unprivileged web process can only ask for it; the root agent looks up the latest release itself, and refuses anything that isn't newer than the installed version, so neither a file nor an older version can be pushed through the panel. The download comes from GitHub over HTTPS and must match the SHA-256 in the release's `checksums.txt`. That is the same trust as running the installer, except that the installer also verifies the release's cosign signature when `cosign` is installed. See [upgrade.md](upgrade.md).
+
 ## Recommended hardening
 - **Restrict the panel:** use `--allow-ip` (or edit `allow` lines in `layte-panel.conf`) so only your IPs can reach it, or skip the domain and use an SSH tunnel.
 - **SSH:** use key-only logins (`PasswordAuthentication no`) and block brute-force attempts. On a small server, **sshguard** (`apt install sshguard`) is a good fit: it uses a few MB of memory and blocks IPs after repeated failures, longer for repeat offenders. Also `ufw limit OpenSSH` rate-limits new SSH connections (Layte's firewall page counts this as SSH still open). Don't put a dynamic home IP on its allowlist; key logins never count as failures.
