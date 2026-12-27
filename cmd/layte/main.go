@@ -39,6 +39,8 @@ func main() {
 		err = runCronExec(args)
 	case "app-run": // internal: starts a site's Node.js app, called by its systemd service
 		err = runAppRun(args)
+	case "self-update": // internal: replaces this binary with a newer release, started by the agent
+		err = runSelfUpdate(args)
 	case "version", "--version", "-v":
 		fmt.Println("layte", version)
 	case "help", "--help", "-h":

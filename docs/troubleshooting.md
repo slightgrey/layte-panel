@@ -68,5 +68,8 @@ sshguard blocks IPs after failed SSH logins (longer for repeat offenders, perman
 
 Successful key logins never count as failures, so key users aren't affected. Don't put a dynamic IP on `/etc/sshguard/whitelist`.
 
+### An update of Layte Panel failed
+**Settings → Layte Panel updates** shows the reason; the full log is `sudo journalctl -u layte-self-update`. Normally the previous version is already back. If the panel doesn't answer at all, run the installer again (see [upgrade.md](upgrade.md)): it reinstalls the program and keeps your data. The database from before the update is `/usr/local/lib/layte/update/previous/layte.db`.
+
 ### Everything else
 Run `layte version` and include its output, plus the relevant journal lines, in a GitHub issue.

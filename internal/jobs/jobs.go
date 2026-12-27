@@ -144,6 +144,13 @@ func (r *Runner) release(j *Job) {
 	}
 }
 
+// Active is the number of jobs that are running or waiting for their turn.
+func (r *Runner) Active() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.live)
+}
+
 // Wait blocks until all running jobs have finished (used on shutdown and in tests).
 func (r *Runner) Wait() { r.wg.Wait() }
 

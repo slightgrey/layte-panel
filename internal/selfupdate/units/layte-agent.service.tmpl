@@ -1,0 +1,27 @@
+# Managed by Layte Panel — reinstalled by install.sh
+[Unit]
+Description=Layte Panel agent (privileged helper)
+After=network.target
+
+[Service]
+# Runs as root (the default). Don't set User=root explicitly: together with
+# NoNewPrivileges, systemd then drops CAP_SETUID and the agent can't start
+# helpers as site users.
+Group=layte
+ExecStart={{.Bin}} agent --config {{.Etc}}/config.toml
+Restart=on-failure
+RestartSec=2s
+RuntimeDirectory=layte
+RuntimeDirectoryMode=0750
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectClock=true
+LockPersonality=true
+RestrictRealtime=true
+SystemCallArchitectures=native
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

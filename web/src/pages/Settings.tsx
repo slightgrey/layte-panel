@@ -2,6 +2,7 @@ import { BellRing, Check, Mail } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useAlertSettings, useSaveAlertSettings, useTestAlertEmail } from "@/api/settings";
 import type { AlertSettings, AlertSettingsInput } from "@/api/types";
+import { PanelUpdateCard } from "@/components/PanelUpdateCard";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +10,7 @@ import { Checkbox, Field, Select } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { FormError } from "./AuthShell";
 
-/** Server-wide settings. For now: email alerts. */
+/** Server-wide settings: updating the panel itself, and email alerts. */
 export function SettingsPage() {
   const settings = useAlertSettings();
   return (
@@ -18,6 +19,7 @@ export function SettingsPage() {
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">Settings for the whole server.</p>
       </div>
+      <PanelUpdateCard />
       {settings.isPending ? (
         <Spinner />
       ) : settings.error ? (

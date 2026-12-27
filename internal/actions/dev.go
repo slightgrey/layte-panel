@@ -65,6 +65,8 @@ func DevDeps(dir string) (Deps, error) {
 		SiteCheck:      func(context.Context, string, bool) (int, error) { return 200, nil },
 		AppCheck:       func(_ context.Context, domain string, _ int) (int, error) { return devAppCheck(root, domain) },
 		SelfBin:        devSelfBin,
+		Version:        "1.0.0",
+		Releases:       devReleases{},
 		InterfaceAddrs: devInterfaceAddrs,
 	}, nil
 }
@@ -147,6 +149,9 @@ func devHandler(cmds fs.FS, root system.FS) func(system.Cmd) (system.Result, err
 			return system.Result{Stdout: b}, nil
 		}
 		args := c.Args
+		if c.Bin == devSelfBin && len(args) > 0 && args[0] == "self-update" {
+			return system.Result{}, fakeSelfUpdate(root)
+		}
 		if res, ok, err := fakeApp(root, c); ok {
 			return res, err
 		}

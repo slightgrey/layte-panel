@@ -27,6 +27,10 @@ const saved: AlertSettings = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+// The page also shows the panel update card, which has its own tests.
+const panelUpdate = { current: "0.1.49", supported: true, latest: null, checked_at: null, available: false, last: null };
+const isPanelUpdate = (url: unknown) => String(url).endsWith("/settings/panel-update");
+
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
@@ -44,7 +48,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("SettingsPage", () => {
   it("saves Resend settings with the API key", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (isPanelUpdate(url)) return json(200, panelUpdate);
       if (init?.method === "PUT") return json(200, { ...saved, ...JSON.parse(init.body as string), has_resend_api_key: true });
       return json(200, saved);
     });
@@ -74,7 +79,7 @@ describe("SettingsPage", () => {
   });
 
   it("fills SMTP details from a preset", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, saved));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => json(200, isPanelUpdate(url) ? panelUpdate : saved));
     renderPage();
     await userEvent.selectOptions(await screen.findByLabelText("Service"), "SendGrid");
     expect(screen.getByLabelText("SMTP host")).toHaveValue("smtp.sendgrid.net");
@@ -86,7 +91,7 @@ describe("SettingsPage", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
       String(url).endsWith("/test")
         ? json(502, { error: { code: "mail_failed", message: "smtp login: 535 Authentication failed" } })
-        : json(200, saved),
+        : json(200, isPanelUpdate(url) ? panelUpdate : saved),
     );
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: /Send test email/ }));

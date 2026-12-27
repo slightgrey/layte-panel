@@ -1,0 +1,37 @@
+# Managed by Layte Panel — reinstalled by install.sh
+[Unit]
+Description=Layte Panel (web UI and API)
+After=network.target layte-agent.service
+Wants=layte-agent.service
+
+[Service]
+User=layte
+Group=layte
+ExecStart={{.Bin}} serve --config {{.Etc}}/config.toml
+Restart=on-failure
+RestartSec=2s
+StateDirectory=layte
+StateDirectoryMode=0750
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
