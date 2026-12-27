@@ -1,8 +1,10 @@
 import { ArrowUpCircle, Check, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "@/api/client";
 import { formatVersion } from "@/api/health";
 import { useCheckPanelUpdate, usePanelUpdate, useStartPanelUpdate } from "@/api/panelUpdate";
 import type { PanelUpdate } from "@/api/types";
+import { CopyButton } from "@/components/CopyButton";
 import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +13,22 @@ import { Notice, progressFrame } from "@/components/ui/notice";
 import { cn } from "@/lib/utils";
 import { FormError } from "@/pages/AuthShell";
 
+/** No answer for this long: even going back to the old version (about 95 s) should be done by now. */
+const LOST_AFTER_MS = 3 * 60_000;
+
+/** True once the panel has been unreachable for LOST_AFTER_MS during an update. */
+function usePanelLost(running: boolean, status: ReturnType<typeof usePanelUpdate>) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(id);
+  }, [running]);
+  const e = status.error;
+  const unreachable = e instanceof ApiError && (e.status === 0 || e.status >= 500); // not: session expired
+  return running && unreachable && now - status.dataUpdatedAt > LOST_AFTER_MS; // dataUpdatedAt: the last answer
+}
+
 /** Settings: the installed version, check for a newer one, and update to it. */
 export function PanelUpdateCard({ reload = () => window.location.reload() }: { reload?: () => void }) {
   const status = usePanelUpdate();
@@ -18,6 +36,7 @@ export function PanelUpdateCard({ reload = () => window.location.reload() }: { r
   const [confirm, setConfirm] = useState(false);
   const u = status.data;
   const running = u?.last?.status === "running";
+  const lost = usePanelLost(running, status);
 
   // When the update we watched succeeds, load the new version's UI.
   const watched = useRef(false);
@@ -63,12 +82,14 @@ export function PanelUpdateCard({ reload = () => window.location.reload() }: { r
                 </>
               )}
             </dl>
-            {running ? (
+            {lost && u.last ? (
+              <Recovery from={u.last.from} />
+            ) : running ? (
               <div className="flex items-center gap-3 text-sm" role="status">
                 <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
                 <span>
-                  {status.isError || status.failureCount > 0 ? "The panel is restarting" : (u.last?.step ?? "Updating")}… Your sites keep running. This page
-                  reloads when it's done.
+                  {status.isError || status.failureCount > 0 ? "The panel is restarting" : (u.last?.step ?? "Updating")}… Your sites keep running. Keep this
+                  page open; it reloads when it's done.
                 </span>
               </div>
             ) : (
@@ -95,6 +116,32 @@ export function PanelUpdateCard({ reload = () => window.location.reload() }: { r
       </CardContent>
       {confirm && u?.latest && <ConfirmDialog from={u.current} to={u.latest.version} onClose={() => setConfirm(false)} />}
     </Card>
+  );
+}
+
+/** The panel didn't come back: how to look and repair over SSH. The page still polls, and moves on if it returns. */
+function Recovery({ from }: { from: string }) {
+  const log = "sudo journalctl -u layte-self-update -n 50";
+  // The version that worked, not the latest: that is the one that just failed.
+  const reinstall = `curl -fsSL https://raw.githubusercontent.com/slightgrey/layte-panel/main/deploy/install.sh | sudo bash -s -- --version ${formatVersion(from)}`;
+  return (
+    <Notice tone="warning">
+      <p className="font-medium">The panel hasn't come back yet. Your sites don't depend on it.</p>
+      <p className="mt-1">Connect to the server with SSH to see what happened:</p>
+      <Command text={log} />
+      <p className="mt-2">To put {formatVersion(from)} back and keep your data:</p>
+      <Command text={reinstall} />
+      <p className="mt-2 text-xs text-muted-foreground">Keep this page open: it still checks, and continues when the panel answers.</p>
+    </Notice>
+  );
+}
+
+function Command({ text }: { text: string }) {
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      <code className="min-w-0 flex-1 break-all rounded-[10px] px-3 py-2 font-mono text-xs shadow-inset">{text}</code>
+      <CopyButton text={text} compact />
+    </div>
   );
 }
 

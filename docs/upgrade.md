@@ -10,7 +10,7 @@ What happens:
 3. The new version is installed and both services restart. The panel is away for a few seconds; your sites keep running.
 4. If the new version doesn't answer within 90 seconds, the previous one is put back, together with its database. The panel is away for that time; your sites aren't.
 
-It won't start while a job is running (creating a site, a deploy). The card shows how the last update ended; details are in `sudo journalctl -u layte-self-update`.
+It won't start while a job is running (creating a site, a deploy). Keep the page open while it runs: if the panel doesn't come back within 3 minutes, the card shows how to recover over SSH. The card also shows how the last update ended; details are in `sudo journalctl -u layte-self-update`.
 
 This needs a panel that was set up by the installer and has this card. To get the first version that has it, use the installer once.
 
