@@ -14,6 +14,7 @@ export function usePanelUpdate() {
     queryKey: panelUpdateKey,
     queryFn: () => api<PanelUpdate>("GET", "/settings/panel-update"),
     refetchInterval: (q) => (q.state.data?.last?.status === "running" ? 2000 : false),
+    refetchIntervalInBackground: true, // an update is often left running in another tab
   });
 }
 

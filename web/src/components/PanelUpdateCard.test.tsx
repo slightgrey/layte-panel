@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PanelUpdate } from "@/api/types";
@@ -30,7 +30,10 @@ function renderCard(reload = vi.fn()) {
   return reload;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("PanelUpdateCard", () => {
   it("checks, then offers the update only when there is a newer version", async () => {
@@ -71,6 +74,33 @@ describe("PanelUpdateCard", () => {
     expect(await screen.findByText(/The panel is restarting/, {}, { timeout: 4000 })).toBeInTheDocument();
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 4000 });
   }, 12_000);
+
+  it("shows how to recover when the panel stays away, and moves on if it returns", async () => {
+    vi.useFakeTimers();
+    let answer = () => json(200, running);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => answer());
+    const reload = renderCard();
+    const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+
+    // A long update that keeps answering isn't a problem.
+    await pass(240);
+    expect(screen.getByText(/Keep this page open; it reloads/)).toBeInTheDocument();
+
+    answer = () => json(502, null);
+    await pass(120); // a rollback can take this long
+    expect(screen.getByText(/The panel is restarting/)).toBeInTheDocument();
+    expect(screen.queryByText(/hasn't come back/)).not.toBeInTheDocument();
+
+    await pass(75);
+    expect(screen.getByText(/The panel hasn't come back yet/)).toBeInTheDocument();
+    expect(screen.getByText("sudo journalctl -u layte-self-update -n 50")).toBeInTheDocument();
+    expect(screen.getByText(/install\.sh \| sudo bash -s -- --version v0\.1\.49$/)).toBeInTheDocument();
+
+    answer = () => json(200, { ...running, current: "0.1.50", last: { ...running.last!, status: "succeeded" } });
+    await pass(5);
+    expect(screen.queryByText(/hasn't come back/)).not.toBeInTheDocument();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 
   it("shows a failed update and that the old version is back", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
