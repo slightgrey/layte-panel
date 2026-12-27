@@ -2,7 +2,7 @@
 
 ## Upgrade
 ### From the panel
-**Settings → Layte Panel updates**: press **Check for updates**, then **Update to vX.Y.Z** if there is a newer version. Only admins can do this. The panel contacts GitHub only when you press one of these buttons.
+**Settings → Layte Panel updates**: press **Check for updates**, then **Update to vX.Y.Z** if there is a newer version. Only admins can do this. As a precaution, connect to the server with SSH first and leave that terminal open: in the worst case, if the panel doesn't come back, you can check and repair it from there. The panel contacts GitHub only when you press one of these buttons.
 
 What happens:
 1. The release is downloaded from GitHub over HTTPS and its SHA-256 is checked. Only the latest release can be installed, and only if it is newer than yours.

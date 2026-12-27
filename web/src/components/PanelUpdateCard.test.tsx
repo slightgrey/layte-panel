@@ -63,6 +63,7 @@ describe("PanelUpdateCard", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Update to v0.1.50" }));
     expect(fetchSpy.mock.calls.some((c) => c[1]?.method === "POST")).toBe(false);
+    expect(screen.getByText("ssh you@your-server")).toBeInTheDocument(); // the way in if the panel doesn't come back
     await userEvent.click(screen.getByRole("button", { name: "Update now" }));
 
     expect(await screen.findByText(/Downloading v0.1.50/)).toBeInTheDocument();
